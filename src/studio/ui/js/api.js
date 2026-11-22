@@ -213,10 +213,11 @@ export const api = {
   compileStatus: () => getFresh('/api/compile/status'),
   powerInfo: () => getFresh('/api/power/info'),
   powerSnippet: () => getFresh('/api/power/snippet'),
-  /** @param {string} scope 'global' or 'project' @param {string} [workspacePath] only for project */
-  powerPreview: (scope, workspacePath) => postJson('/api/power/preview', scope === 'project' ? { scope, workspacePath } : { scope }),
+  /** @param {string} scope 'global' or 'project' @param {string} [workspacePath] only for project @param {string} [mode] 'power' or 'mcp', always sent */
+  powerPreview: (scope, workspacePath, mode) => postJson('/api/power/preview', scope === 'project' ? { scope, workspacePath, mode } : { scope, mode }),
   /** utoAdd: true is sent only when the user ticked the box. */
-  powerInstall: (confirmationId, kiroPath, scope, autoAdd) => postJson('/api/power/install', autoAdd === true ? { confirmationId, kiroPath, scope, autoAdd: true } : { confirmationId, kiroPath, scope }),
+  powerInstall: (confirmationId, kiroPath, scope, autoAdd, mode) =>
+    postJson('/api/power/install', autoAdd === true ? { confirmationId, kiroPath, scope, mode, autoAdd: true } : { confirmationId, kiroPath, scope, mode }),
   powerRemove: (scope) => postJson('/api/power/remove', { scope }),
   powerAutoAdd: () => getFresh('/api/power/auto-add'),
   powerAutoAddOff: () => postJson('/api/power/auto-add', { enabled: false }),

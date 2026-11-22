@@ -141,7 +141,7 @@ describe('connect screen (real Chromium, stubbed api)', () => {
     expect(await page.locator('#connect-folder').count()).toBe(1);
     await page.locator('#connect-btn').click();
     await expect.poll(() => mock.posts.length).toBe(1);
-    expect(mock.posts[0]).toEqual({ path: 'preview', body: { scope: 'project', workspacePath: '/work/project' } });
+    expect(mock.posts[0]).toEqual({ path: 'preview', body: { scope: 'project', workspacePath: '/work/project', mode: 'mcp' } });
     await page.locator('#connect-cancel').click();
 
     reset({ info: { ...baseInfo, kiroHomeExists: false } });
@@ -151,7 +151,7 @@ describe('connect screen (real Chromium, stubbed api)', () => {
     expect(await page.locator('#connect-global').textContent()).toContain('every Kiro project');
     await page.locator('#connect-btn').click();
     await expect.poll(() => mock.posts.length).toBe(1);
-    expect(mock.posts[0].body).toEqual({ scope: 'global' });
+    expect(mock.posts[0].body).toEqual({ scope: 'global', mode: 'mcp' });
   });
 
   it('confirms with the path, each file and outcome, and the matching backup sentence', async () => {
@@ -181,7 +181,7 @@ describe('connect screen (real Chromium, stubbed api)', () => {
     await page.locator('#connect-btn').click();
     await page.locator('#connect-confirm').click();
     await page.waitForSelector('#connect-close');
-    expect(mock.posts[1]).toEqual({ path: 'install', body: { confirmationId: 'id-1', kiroPath: '/home/u/.kiro', scope: 'global' } });
+    expect(mock.posts[1]).toEqual({ path: 'install', body: { confirmationId: 'id-1', kiroPath: '/home/u/.kiro', scope: 'global', mode: 'power' } });
     const text = await dialogText();
     expect(text).toContain('panel in Kiro that lists tool servers');
     expect(await page.locator('.connect-missing').textContent()).toContain('DAEMONIZE_SECRET_CRM_PASSWORD');
@@ -194,7 +194,7 @@ describe('connect screen (real Chromium, stubbed api)', () => {
     await page.locator('#connect-btn').click();
     await page.locator('#connect-confirm').click();
     await page.waitForSelector('#connect-close');
-    expect(mock.posts[1].body).toEqual({ confirmationId: 'id-1', kiroPath: '/home/u/.kiro', scope: 'global', autoAdd: true });
+    expect(mock.posts[1].body).toEqual({ confirmationId: 'id-1', kiroPath: '/home/u/.kiro', scope: 'global', mode: 'power', autoAdd: true });
     expect(await page.locator('.connect-missing').count()).toBe(0);
   });
 
@@ -295,5 +295,131 @@ describe('connect screen (real Chromium, stubbed api)', () => {
     await expect.poll(() => dialogText()).toContain('left as they were');
     expect(await page.locator('#connect-remove-confirm').isVisible()).toBe(true);
     expect(await page.locator('#connect-card').count()).toBe(1);
+  });
+
+  // ----- Kiro Power / Direct connection choice (studio-kiro-power-install, requirement 12) -----------------------
+  it('offers exactly two mode radios with one checked, and defaults from the info fields', async () => {
+    reset({ info: { ...baseInfo, kiroHomeExists: true } });
+    await open();
+    expect(await page.locator('fieldset#connect-mode input[type=radio]').count()).toBe(2);
+    expect(await page.locator('input[name="connect-mode"]:checked').count()).toBe(1);
+    expect(await page.locator('#connect-mode-power').isChecked()).toBe(true);
+    expect(await page.getByLabel('Kiro Power').count()).toBe(1);
+    expect(await page.getByLabel('Direct connection').count()).toBe(1);
+    expect((await page.locator('#connect-mode-power-help').textContent())?.length).toBeLessThanOrEqual(160);
+
+    reset({ info: { ...baseInfo, kiroHomeExists: false, kiroPowersExists: true } });
+    await open();
+    await page.locator('#connect-scope-global').check();
+    expect(await page.locator('#connect-mode-power').isChecked()).toBe(true);
+
+    reset({ info: { ...baseInfo, kiroHomeExists: false } });
+    await open();
+    expect(await page.locator('#connect-mode-mcp').isChecked()).toBe(true);
+    expect(await page.locator('input[name="connect-mode"]:checked').count()).toBe(1);
+    await lintAndPaths();
+  });
+
+  it('lists each file with its outcome word including remove, notices and backups, and has no old Power button', async () => {
+    const files = [
+      { path: 'powers/registries/user-added.json', outcome: 'merge' },
+      { path: 'powers/installed/demo/POWER.md', outcome: 'create' },
+      { path: 'settings/mcp.json', outcome: 'remove' },
+    ];
+    reset({
+      preview: {
+        status: 200,
+        body: { ...basePreview, mode: 'power', files, backups: [{ path: 'powers/installed.json.bak', willWrite: true }, { path: 'powers/registries/user-added.json.bak', willWrite: false }], notices: [{ code: 'removes-direct', text: 'The old entry will be removed.' }] },
+      },
+    });
+    await open();
+    expect(await page.getByRole('button', { name: 'Add as a Kiro Power instead' }).count()).toBe(0);
+    expect(await page.locator('#connect-power').count()).toBe(0);
+    await page.locator('#connect-btn').click();
+    await page.waitForSelector('#connect-confirm');
+    expect(await page.locator('.connect-files li').allTextContents()).toEqual([
+      'merge powers/registries/user-added.json',
+      'create powers/installed/demo/POWER.md',
+      'remove settings/mcp.json',
+    ]);
+    expect(await page.locator('[role="dialog"] p.notice').allTextContents()).toEqual(['The old entry will be removed.']);
+    expect(await page.locator('[role="dialog"] .connect-backup + ul li code.path').allTextContents()).toEqual(['powers/installed.json.bak']);
+    await page.locator('#connect-cancel').click();
+
+    reset({ preview: { status: 200, body: { ...basePreview, mode: 'power', alreadyInstalled: true, files: [] } } });
+    await open();
+    await page.locator('#connect-btn').click();
+    await page.waitForSelector('#connect-confirm');
+    expect(await dialogText()).toContain('already installed');
+    expect(await page.locator('.connect-files').count()).toBe(0);
+    expect(await page.locator('#connect-confirm').isEnabled()).toBe(false);
+  });
+
+  it('shows the mode word and one remove button on each install row', async () => {
+    reset({ info: { ...baseInfo, installs: [{ scope: 'global', slug: 'demo', kiroPath: '/home/u/.kiro', mode: 'power' }] } });
+    await open();
+    expect(await page.locator('.connect-installs li').textContent()).toContain('Kiro Power');
+    expect(await page.getByRole('button', { name: 'Remove from Kiro' }).count()).toBe(1);
+  });
+
+  it('reaches the mode radios with Tab, changes the choice with arrows, and sends it', async () => {
+    reset();
+    await open();
+    await page.locator('#connect-scope-global').focus();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('connect-mode-power');
+    await page.keyboard.press('ArrowDown');
+    expect(await page.locator('#connect-mode-mcp').isChecked()).toBe(true);
+    expect(await page.locator('input[name="connect-mode"]:checked').count()).toBe(1);
+    await page.locator('#connect-btn').click();
+    await expect.poll(() => mock.posts.length).toBe(1);
+    expect(mock.posts[0].body).toEqual({ scope: 'global', mode: 'mcp' });
+  });
+
+  it('disables Kiro Power for one project, sends mcp, and restores the last choice on return to global', async () => {
+    reset();
+    await open();
+    expect(await page.locator('#connect-mode-power').isChecked()).toBe(true);
+    await page.locator('#connect-scope-project').check();
+    expect(await page.locator('#connect-mode-power').isDisabled()).toBe(true);
+    expect(await page.locator('#connect-mode-mcp').isChecked()).toBe(true);
+    expect(await page.locator('#connect-mode-reason').isVisible()).toBe(true);
+    await page.locator('#connect-btn').click();
+    await expect.poll(() => mock.posts.length).toBe(1);
+    expect(mock.posts[0].body).toEqual({ scope: 'project', workspacePath: '/work/project', mode: 'mcp' });
+    await page.locator('#connect-cancel').click();
+    await page.locator('#connect-scope-global').check();
+    expect(await page.locator('#connect-mode-power').isEnabled()).toBe(true);
+    expect(await page.locator('#connect-mode-power').isChecked()).toBe(true);
+
+    await page.locator('#connect-mode-mcp').check();
+    await page.locator('#connect-scope-project').check();
+    await page.locator('#connect-scope-global').check();
+    expect(await page.locator('#connect-mode-mcp').isChecked()).toBe(true);
+  });
+
+  it('keeps the dialog, the message, the mode and the scope when an install fails', async () => {
+    reset({ install: { status: 409, body: { error: 'Your Kiro files changed.' } } });
+    await open();
+    await page.locator('#connect-mode-mcp').check();
+    await page.locator('#connect-btn').click();
+    await page.locator('#connect-confirm').click();
+    await expect.poll(() => dialogText()).toContain('Your Kiro files changed.');
+    expect(await page.locator('#connect-confirm').isEnabled()).toBe(true);
+    expect(mock.posts[1]).toEqual({ path: 'install', body: { confirmationId: 'id-1', kiroPath: '/home/u/.kiro', scope: 'global', mode: 'mcp' } });
+    await page.locator('#connect-cancel').click();
+    expect(await page.locator('#connect-mode-mcp').isChecked()).toBe(true);
+    expect(await page.locator('#connect-scope-global').isChecked()).toBe(true);
+  });
+
+  it('closes on Escape without an install request and returns focus to the connect button', async () => {
+    reset();
+    await open();
+    await page.locator('#connect-btn').click();
+    await page.waitForSelector('#connect-confirm');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[role="dialog"]', { state: 'detached' });
+    expect(mock.posts.map((p) => p.path)).toEqual(['preview']);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('connect-btn');
   });
 });

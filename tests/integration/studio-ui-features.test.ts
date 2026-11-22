@@ -32,7 +32,7 @@ describe('Studio UI first-flow screens (real Chromium, stubbed feature routes)',
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'studio-ui-features-'));
-    studio = await startStudio({ workflowFile: join(dir, 'missing.json'), outDir: join(dir, 'out'), env: {} });
+    studio = await startStudio({ workflowFile: join(dir, 'missing.json'), outDir: join(dir, 'out'), env: { DAEMONIZE_DATA_DIR: join(dir, 'data') } });
     base = studio.url.replace(/\/\?token=.*$/, '');
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -312,13 +312,12 @@ describe('Studio UI first-flow screens (real Chromium, stubbed feature routes)',
     await connect.click();
     await page.locator('#connect-confirm').click();
     await expect.poll(() => posts.length).toBe(1);
-    expect(JSON.parse(posts[0])).toEqual({ confirmationId: 'id-1', kiroPath: '/work/project/.kiro', scope: 'project' });
+    expect(JSON.parse(posts[0])).toEqual({ confirmationId: 'id-1', kiroPath: '/work/project/.kiro', scope: 'project', mode: 'mcp' });
     await expect.poll(() => dialog.textContent()).toContain('DAEMONIZE_SECRET_CRM_PASSWORD');
     await page.locator('#connect-close').click();
     expect(await dialog.count()).toBe(0);
-    // "Add as a Kiro Power instead" shows the folder and writes nothing
-    await page.getByRole('button', { name: 'Add as a Kiro Power instead' }).click();
-    expect(await page.locator('#connect-power code.path').textContent()).toBe('/work/out');
+    // Requirement 12.4: the "Add as a Kiro Power instead" button is removed
+    expect(await page.getByRole('button', { name: 'Add as a Kiro Power instead' }).count()).toBe(0);
     expect(posts).toHaveLength(1);
     for (const p of ['**/api/power/**', '**/api/overview', '**/api/workflows', '**/api/record/status']) await page.unroute(p);
   });

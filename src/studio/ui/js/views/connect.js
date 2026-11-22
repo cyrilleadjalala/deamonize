@@ -21,8 +21,7 @@ const scopeWord = (scope) => (scope === 'global' ? COPY.scopeGlobal : COPY.scope
 
 /**
  * "Connect to Kiro": a choice of scope, a preview dialog that shows the exact folder, every file with its outcome and
- * the backup statement, a success screen, removal, "Copy MCP configuration", and the "Add as a Kiro Power instead"
- * option (which writes nothing).
+ * the backup statement, a success screen, removal, a choice of Kiro Power or Direct connection, and "Copy MCP configuration".
  * @returns {HTMLElement}
  */
 export function connectCard() {
@@ -73,6 +72,37 @@ async function load(body) {
     globalSlot.replaceChildren(...(scope === 'global' ? [h('p', { class: 'notice', role: 'note', text: COPY.scopeGlobalSentence })] : []));
     folderSlot.replaceChildren(...(scope === 'project' ? [folderField] : []));
     error.replaceChildren();
+    syncMode();
+  }
+
+  // ----- mode choice: Kiro Power or Direct connection. Missing info fields read as false ------------------------
+  const defaultMode = info.kiroPowersExists === true || info.kiroHomeExists === true ? 'power' : 'mcp';
+  /** The last choice the user made, restored when the scope returns to global. @type {string | null} */
+  let userMode = null;
+  const modeRadio = (value, label, help) =>
+    h('div', { class: 'connect-mode-option' },
+      h('label', { class: 'connect-choice', for: `connect-mode-${value}` },
+        h('input', { type: 'radio', name: 'connect-mode', id: `connect-mode-${value}`, value, 'aria-describedby': `connect-mode-${value}-help`, onchange: () => { userMode = value; } }),
+        ' ', label),
+      h('p', { class: 'muted small', id: `connect-mode-${value}-help`, text: help }));
+  const modeReason = h('p', { class: 'notice', id: 'connect-mode-reason', role: 'note', hidden: true });
+  const modeSet = h('fieldset', { class: 'connect-scope connect-mode', id: 'connect-mode' },
+    h('legend', { text: COPY.modeLegend }),
+    modeRadio('power', COPY.modePower, COPY.modePowerHelp),
+    modeRadio('mcp', COPY.modeDirect, COPY.modeDirectHelp),
+    modeReason);
+  const modePower = /** @type {HTMLInputElement} */ (modeSet.querySelector('#connect-mode-power'));
+  const modeMcp = /** @type {HTMLInputElement} */ (modeSet.querySelector('#connect-mode-mcp'));
+  /** The mode that is sent: Direct connection while the scope is one project. */
+  const currentMode = () => (scope === 'project' ? 'mcp' : modePower.checked ? 'power' : 'mcp');
+  function syncMode() {
+    const project = scope === 'project';
+    const value = project ? 'mcp' : (userMode ?? defaultMode);
+    modePower.disabled = project;
+    modePower.checked = value === 'power';
+    modeMcp.checked = value !== 'power';
+    modeReason.textContent = project ? COPY.modePowerNeedsAll : '';
+    modeReason.hidden = !project;
   }
   select(scope);
 
@@ -105,7 +135,7 @@ async function load(body) {
         ...list.map((entry) => {
           const button = h('button', { type: 'button', class: 'btn btn-quiet connect-remove', dataset: { scope: entry.scope }, text: COPY.removeButton });
           button.addEventListener('click', () => showRemove(entry, button, refresh));
-          return h('li', { dataset: { scope: entry.scope } }, h('span', { text: scopeWord(entry.scope) }), ' ', path(String(entry.kiroPath ?? '')), ' ', button);
+          return h('li', { dataset: { scope: entry.scope } }, h('span', { text: scopeWord(entry.scope) }), ' ', h('span', { class: 'muted', text: entry.mode === 'power' ? COPY.modePower : COPY.modeDirect }), ' ', path(String(entry.kiroPath ?? '')), ' ', button);
         })));
   }
   async function refresh() {
@@ -131,26 +161,6 @@ async function load(body) {
     })
     .catch(() => copyHost.replaceChildren(h('span', { class: 'muted small', text: COPY.copyMcpFailed })));
 
-  const powerDetails = h('div', { class: 'connect-power', hidden: true, id: 'connect-power' });
-  const powerButton = h('button', {
-    type: 'button',
-    class: 'btn btn-quiet',
-    'aria-expanded': 'false',
-    'aria-controls': 'connect-power',
-    text: COPY.powerInstead,
-    onclick: () => {
-      const open = powerDetails.hasAttribute('hidden');
-      if (open) powerDetails.removeAttribute('hidden');
-      else powerDetails.setAttribute('hidden', '');
-      powerButton.setAttribute('aria-expanded', String(open));
-    },
-  });
-  powerDetails.append(
-    h('p', { text: COPY.powerLead }),
-    h('p', null, path(typeof info.outputPath === 'string' ? info.outputPath : '')),
-    h('ol', null, h('li', { text: COPY.powerSteps1 }), h('li', { text: COPY.powerSteps2 }), h('li', { text: COPY.powerSteps3 }))
-  );
-
   connect.addEventListener('click', async () => {
     error.replaceChildren();
     const workspacePath = folder.value.trim();
@@ -164,13 +174,14 @@ async function load(body) {
     connect.disabled = true;
     connect.textContent = COPY.checking;
     const chosen = scope;
+    const mode = currentMode();
     try {
-      const { status, body: answer } = await api.powerPreview(chosen, workspacePath);
+      const { status, body: answer } = await api.powerPreview(chosen, workspacePath, mode);
       if (status !== 200) {
         error.replaceChildren(...failure(COPY.previewFailed, answer));
         return;
       }
-      showPreview(answer, chosen, autoAdd.checked, connect, refresh);
+      showPreview(answer, chosen, mode, autoAdd.checked, connect, refresh);
     } catch (err) {
       error.replaceChildren(...failure(COPY.previewFailed, null, err));
     } finally {
@@ -184,10 +195,10 @@ async function load(body) {
     scopeSet,
     globalSlot,
     folderSlot,
+    modeSet,
     autoAddRow,
     error,
-    h('div', { class: 'run-bar' }, connect, copyHost, powerButton),
-    powerDetails,
+    h('div', { class: 'run-bar' }, connect, copyHost),
     installs
   );
 }
@@ -196,26 +207,41 @@ async function load(body) {
  * The confirmation dialog. Cancel and Escape close it without any install request.
  * @param {any} preview the answer of `POST /api/power/preview`
  * @param {string} scope
+ * @param {string} mode 'power' or 'mcp', as chosen when the preview was asked for
  * @param {boolean} wantsAutoAdd
  * @param {HTMLElement} opener
  * @param {() => Promise<void>} refresh
  */
-function showPreview(preview, scope, wantsAutoAdd, opener, refresh) {
+function showPreview(preview, scope, mode, wantsAutoAdd, opener, refresh) {
   const files = Array.isArray(preview.files) ? preview.files : [];
   const error = h('div', { class: 'run-error', role: 'alert' });
   const confirm = /** @type {HTMLButtonElement} */ (h('button', { type: 'button', class: 'btn btn-primary', id: 'connect-confirm', text: COPY.confirm }));
   /** @type {ReturnType<typeof openDialog>} */
   let dialog;
   const cancel = h('button', { type: 'button', class: 'btn btn-quiet', id: 'connect-cancel', text: COPY.cancel, onclick: () => dialog.close() });
-  const outcomeWord = (o) => (o === 'merge' ? COPY.outcomeMerge : o === 'replace' ? COPY.outcomeReplace : COPY.outcomeCreate);
+  const outcomeWord = (o) => (o === 'merge' ? COPY.outcomeMerge : o === 'replace' ? COPY.outcomeReplace : o === 'remove' ? COPY.outcomeRemove : COPY.outcomeCreate);
+  const already = preview.alreadyInstalled === true;
+  const notices = Array.isArray(preview.notices) ? preview.notices : [];
+  // One line per file that will be backed up. Without a `backups` list the single `backup` flag of Direct mode decides
+  const backedUp = Array.isArray(preview.backups) ? preview.backups.filter((b) => b?.willWrite === true) : null;
+  const backupBlock =
+    backedUp === null
+      ? [h('p', { class: 'connect-backup', text: preview.backup === true ? COPY.backupYes : COPY.backupNone })]
+      : backedUp.length === 0
+        ? [h('p', { class: 'connect-backup', text: COPY.backupNone })]
+        : [h('p', { class: 'connect-backup', text: COPY.backupYes }), h('ul', { class: 'plain-list' }, ...backedUp.map((b) => h('li', null, path(String(b.path)))))];
 
+  if (already) confirm.disabled = true;
   const content = [
-    h('p', { text: COPY.dialogLead }),
+    already ? h('p', { class: 'connect-already', text: COPY.alreadyInstalled }) : h('p', { text: COPY.dialogLead }),
     h('p', null, path(String(preview.kiroPath ?? ''))),
-    h('ul', { class: 'plain-list connect-files' },
-      ...files.map((f) => h('li', { dataset: { outcome: f.outcome } }, h('span', { class: 'outcome', text: outcomeWord(f.outcome) }), ' ', path(String(f.path))))),
+    already
+      ? null
+      : h('ul', { class: 'plain-list connect-files' },
+          ...files.map((f) => h('li', { dataset: { outcome: f.outcome } }, h('span', { class: 'outcome', text: outcomeWord(f.outcome) }), ' ', path(String(f.path))))),
+    ...notices.map((n) => h('p', { class: 'notice', role: 'note', text: String(n?.text ?? '') })),
     preview.replacesEntry === true ? h('p', { class: 'notice', role: 'note', text: COPY.replaceNotice }) : null,
-    h('p', { class: 'connect-backup', text: preview.backup === true ? COPY.backupYes : COPY.backupNone }),
+    ...(already ? [] : backupBlock),
     error,
     h('div', { class: 'run-bar' }, confirm, cancel),
   ].filter((n) => n !== null);
@@ -227,7 +253,7 @@ function showPreview(preview, scope, wantsAutoAdd, opener, refresh) {
     confirm.disabled = true;
     confirm.textContent = COPY.installing;
     try {
-      const { status, body } = await api.powerInstall(preview.confirmationId, preview.kiroPath, scope, wantsAutoAdd);
+      const { status, body } = await api.powerInstall(preview.confirmationId, preview.kiroPath, scope, wantsAutoAdd, mode);
       if (status !== 200) {
         error.replaceChildren(...failure(COPY.installFailed, body));
         return;

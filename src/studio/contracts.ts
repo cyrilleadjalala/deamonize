@@ -140,7 +140,20 @@ export interface CompileRunner {
 /** `path` is relative to `.kiro`, with forward slashes. */
 export interface PowerFilePlan {
   path: string;
-  outcome: 'create' | 'merge' | 'replace';
+  outcome: 'create' | 'merge' | 'replace' | 'remove';
+}
+/** How a tool is added to Kiro: as a Kiro Power, or directly in the Kiro settings file. */
+export type InstallMode = 'power' | 'mcp';
+export interface PowerBackupPlan {
+  /** Relative to `~/.kiro`, ends in `.bak`. */
+  path: string;
+  /** False when the file does not exist or the backup already exists. */
+  willWrite: boolean;
+}
+export interface PowerNotice {
+  code: 'kiro-missing' | 'powers-folder-created' | 'replaces-foreign' | 'removes-direct' | 'removes-power' | 'project-copy-remains' | 'adopts-existing';
+  /** Plain-language sentence from `messages/power.ts`. May name a path, never a value. */
+  text: string;
 }
 export type InstallScope = 'global' | 'project';
 export interface InstallSummary {
@@ -149,6 +162,8 @@ export interface InstallSummary {
   kiroPath: string;
   /** "Ask before changes" of this install (a record written before this setting reads as false). */
   askBeforeChanges?: boolean;
+  /** `mcp` for every record written before Power mode. Optional only until group G-D fills it. */
+  mode?: InstallMode;
 }
 export interface PowerInfo {
   available: boolean;
@@ -159,6 +174,8 @@ export interface PowerInfo {
   /** Absolute path of <home>/.kiro. */
   kiroHome: string;
   kiroHomeExists: boolean;
+  /** True when <home>/.kiro/powers exists. Optional only until group G-D fills it. */
+  kiroPowersExists?: boolean;
   /** For "Remove from Kiro". */
   installs: InstallSummary[];
 }
@@ -184,6 +201,13 @@ export interface PowerPreview {
   askBeforeChanges?: boolean;
   /** Compiled names of the tools that change data (the ones the setting holds back). Optional until group G-S. */
   askBeforeChangesTools?: string[];
+  /** Present only when the mode is `power`. */
+  mode?: 'power';
+  backups?: PowerBackupPlan[];
+  alreadyInstalled?: boolean;
+  notices?: PowerNotice[];
+  /** `source.path` of the entry that would be replaced. */
+  replacedSourcePath?: string;
 }
 export interface AutoAddOutcome {
   status: 'disabled' | 'added' | 'unchanged' | 'failed';
@@ -203,8 +227,8 @@ export class PowerError extends Error {
 export interface PowerInstaller {
   info(): Promise<PowerInfo>;
   /** Throws PowerError. */
-  preview(request: { scope: unknown; workspacePath?: unknown }): Promise<PowerPreview>;
-  install(request: { confirmationId: unknown; kiroPath: unknown; scope: unknown; autoAdd?: unknown }): Promise<{
+  preview(request: { scope: unknown; workspacePath?: unknown; mode?: unknown }): Promise<PowerPreview>;
+  install(request: { confirmationId: unknown; kiroPath: unknown; scope: unknown; mode?: unknown; autoAdd?: unknown }): Promise<{
     written: string[];
     placeholders: string[];
     missingSecrets: string[];

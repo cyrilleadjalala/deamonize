@@ -12,6 +12,8 @@ export interface AutoAddSetting {
   enabled: true;
   scope: InstallScope;
   workspacePath?: string;
+  /** Absent means `mcp`. `power` is stored as `v: 2`. */
+  mode?: 'mcp' | 'power';
 }
 export interface AutoAddStore {
   /** `undefined` when no consent is stored. Throws when the file exists but cannot be read or is invalid. */
@@ -39,7 +41,7 @@ export function createAutoAddStore(deps: { appData: AppData }): AutoAddStore {
       }
       const v = JSON.parse(text) as Record<string, unknown> | null;
       if (
-        typeof v !== 'object' || v === null || v.v !== 1 || v.enabled !== true ||
+        typeof v !== 'object' || v === null || (v.v !== 1 && v.v !== 2) || v.enabled !== true ||
         (v.scope !== 'global' && v.scope !== 'project') ||
         (v.workspacePath !== undefined && typeof v.workspacePath !== 'string')
       ) {
@@ -48,13 +50,17 @@ export function createAutoAddStore(deps: { appData: AppData }): AutoAddStore {
       return {
         enabled: true,
         scope: v.scope,
+        // Absent means mcp (same convention as install-records.ts); only a valid v2 power file reports a mode.
+        ...(v.v === 2 && v.mode === 'power' ? { mode: 'power' as const } : {}),
         ...(v.scope === 'project' && typeof v.workspacePath === 'string' ? { workspacePath: v.workspacePath } : {}),
       };
     },
     async write(setting) {
       const check = await deps.appData.ensure();
       if (!check.ok) throw new Error('app data folder is not usable');
-      const body: Record<string, unknown> = { v: 1, enabled: true, scope: setting.scope };
+      const power = setting.mode === 'power';
+      const body: Record<string, unknown> = { v: power ? 2 : 1, enabled: true, scope: setting.scope };
+      if (power) body.mode = 'power';
       if (setting.scope === 'project' && setting.workspacePath !== undefined) body.workspacePath = setting.workspacePath;
       await writeFileAtomic(join(check.dir, AUTO_ADD_FILE), Buffer.from(JSON.stringify(body, null, 2) + '\n', 'utf-8'), 0o600);
     },

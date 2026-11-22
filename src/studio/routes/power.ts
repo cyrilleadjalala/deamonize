@@ -1,6 +1,6 @@
 /** `/api/power/*`. Every route is blocked for a remote listener. Answers hold names, paths and counts, never a value. */
 import { PowerError } from '../contracts.js';
-import { POWER_APPROVAL_INVALID, POWER_SCOPE_INVALID, POWER_UNEXPECTED_FIELD } from '../messages/power.js';
+import { POWER_APPROVAL_INVALID, POWER_MODE_INVALID, POWER_SCOPE_INVALID, POWER_UNEXPECTED_FIELD } from '../messages/power.js';
 import type { RouteContext, RouteDef, RouteRequest, RouteResponse } from './types.js';
 
 async function guarded(run: () => Promise<unknown>): Promise<RouteResponse> {
@@ -15,6 +15,9 @@ async function guarded(run: () => Promise<unknown>): Promise<RouteResponse> {
 const bad = (message: string): RouteResponse => ({ status: 400, body: { error: message } });
 const unknownField = (body: Record<string, unknown>, allowed: readonly string[]): boolean => Object.keys(body).some((k) => !allowed.includes(k));
 const isScope = (v: unknown): boolean => v === 'global' || v === 'project';
+/** When the body has a mode key (even null or ''), it must be exactly 'power' or 'mcp'. */
+const modeField = (body: Record<string, unknown>): RouteResponse | undefined =>
+  'mode' in body && body.mode !== 'power' && body.mode !== 'mcp' ? bad(POWER_MODE_INVALID) : undefined;
 
 export function powerRoutes(ctx: RouteContext): RouteDef[] {
   const power = ctx.services.power;
@@ -22,6 +25,7 @@ export function powerRoutes(ctx: RouteContext): RouteDef[] {
   const checked = (req: RouteRequest, allowed: readonly string[], needsScope: boolean): RouteResponse | undefined => {
     if (unknownField(req.body, allowed)) return bad(POWER_UNEXPECTED_FIELD);
     if (needsScope && !isScope(req.body.scope)) return bad(POWER_SCOPE_INVALID);
+    if (allowed.includes('mode')) return modeField(req.body);
     return undefined;
   };
   return [
@@ -40,8 +44,8 @@ export function powerRoutes(ctx: RouteContext): RouteDef[] {
       remote: 'blocked',
       handlers: {
         POST: async (req) =>
-          checked(req, ['scope', 'workspacePath'], true) ??
-          guarded(() => power.preview({ scope: req.body.scope, workspacePath: req.body.workspacePath })),
+          checked(req, ['scope', 'workspacePath', 'mode'], true) ??
+          guarded(() => power.preview({ scope: req.body.scope, workspacePath: req.body.workspacePath, ...('mode' in req.body ? { mode: req.body.mode } : {}) })),
       },
     },
     {
@@ -49,7 +53,7 @@ export function powerRoutes(ctx: RouteContext): RouteDef[] {
       remote: 'blocked',
       handlers: {
         POST: async (req) => {
-          const refused = checked(req, ['confirmationId', 'kiroPath', 'scope', 'autoAdd', 'askBeforeChanges'], true);
+          const refused = checked(req, ['confirmationId', 'kiroPath', 'scope', 'mode', 'autoAdd', 'askBeforeChanges'], true);
           if (refused !== undefined) return refused;
           if (req.body.autoAdd !== undefined && typeof req.body.autoAdd !== 'boolean') return bad(POWER_UNEXPECTED_FIELD);
           if (req.body.askBeforeChanges !== undefined && typeof req.body.askBeforeChanges !== 'boolean') return bad(POWER_APPROVAL_INVALID);
@@ -58,6 +62,7 @@ export function powerRoutes(ctx: RouteContext): RouteDef[] {
               confirmationId: req.body.confirmationId,
               kiroPath: req.body.kiroPath,
               scope: req.body.scope,
+              ...('mode' in req.body ? { mode: req.body.mode } : {}),
               ...(req.body.autoAdd === undefined ? {} : { autoAdd: req.body.autoAdd }),
               ...(req.body.askBeforeChanges === undefined ? {} : { askBeforeChanges: req.body.askBeforeChanges }),
             })

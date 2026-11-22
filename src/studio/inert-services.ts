@@ -145,10 +145,10 @@ export class InertPowerInstaller implements PowerInstaller {
   async info(): Promise<PowerInfo> {
     return { available: false, defaultWorkspace: this.workspace, outputPath: this.outputPath, kiroHome: join(this.home, '.kiro'), kiroHomeExists: false, installs: [] };
   }
-  async preview(): Promise<never> {
+  async preview(_request?: { mode?: unknown }): Promise<never> {
     throw new PowerError(409, 'Connecting to Kiro is not available.');
   }
-  async install(): Promise<never> {
+  async install(_request?: { mode?: unknown }): Promise<never> {
     throw new PowerError(409, 'Connecting to Kiro is not available.');
   }
   async remove(): Promise<never> {

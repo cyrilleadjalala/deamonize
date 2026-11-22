@@ -70,8 +70,8 @@ All are guarded like the playground routes (token or cookie, `x-studio-request`,
 | `/api/workflows/delete` | POST | `{ id }` | 200 `{ ok, remaining, recompile, cleanup? }`; 400 for a field other than `id`, 404 when the action does not exist, 409 while a recording or a compile runs, when the file is unreadable, and in sample mode, 500 when the file cannot be written. `recompile` is `started` or `not-needed` (always `not-needed` when no action remains). `cleanup: "partial"` means some screenshots could not be removed |
 | `/api/power/info` | GET | | `{ available, defaultWorkspace, outputPath, serverName? }` |
 | `/api/power/snippet` | GET | | `{ snippet }`: placeholders only |
-| `/api/power/preview` | POST | `{ workspacePath }` | The plan: exact `.kiro` path, files with `create`, `merge` or `replace`, whether an entry is replaced |
-| `/api/power/install` | POST | `{ confirmationId, kiroPath }` | `{ written, placeholders }`; the path must equal the previewed one |
+| `/api/power/preview` | POST | `{ scope, workspacePath?, mode? }`; `mode` is `power` or `mcp`, any other value answers 400 | The plan: exact `.kiro` path, files with `create`, `merge` or `replace`, whether an entry is replaced |
+| `/api/power/install` | POST | `{ confirmationId, kiroPath, scope, mode?, autoAdd?, askBeforeChanges? }` | `{ written, placeholders }`; the path must equal the previewed one |
 
 ### Recording
 

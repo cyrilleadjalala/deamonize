@@ -263,7 +263,7 @@ The implementation language is TypeScript for `src/` and `tests/`, plain JavaScr
     - File: `docs/kiro-power-install-manual-test.md`. One section per check T1 to T7 of the design (question, steps, expected result, a result field to fill). The text is the same as the manual list in Notes.
     - _Requirements: 6.12_
 
-- [ ] 13. Final checkpoint - full verification and commits
+- [x] 13. Final checkpoint - full verification and commits
   - [x] 13.1 Run the full verification
     - In the repository root: `npm run build`, `npm run typecheck` (or `npx tsc --noEmit` if the script is not there yet), `npm run check:secrets`, `npm run studio:build`.
     - In `kiro-extension`: its typecheck, build and package scripts (names as in its `package.json`).
@@ -274,7 +274,7 @@ The implementation language is TypeScript for `src/` and `tests/`, plain JavaScr
     - Require that `git diff` shows no changed assertion in any Direct_Mode test, Daemonize_Power test or `tests/unit/regression-fixture.test.ts`, except the `goto` option line of the snapshot if G-R16 is taken (named in the CG-8 commit message). Added tests and added cases are allowed.
     - _Requirements: 14.7, 15.3, 16.4_
 
-  - [-] 13.3 Create one commit per group (no push)
+  - [x] 13.3 Create one commit per group (no push)
     - In order, with `git add` of the paths of that group only, no `--no-verify`:
       - CG-0 `feat: install mode in contracts, records and auto-update setting` (G0)
       - CG-1 `feat: Kiro Power registry file helpers` (G-A)

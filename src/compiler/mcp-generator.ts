@@ -311,7 +311,7 @@ const WEB_RUNTIME = [
   `    // Passwords and TOTP seeds are removed from everything this call reports, whichever step fails`,
   `    webRun.secrets.push(...secretValues(steps, env));`,
   `    const run = async () => {`,
-  `      await page.goto(overrides.url ?? START_URL, { timeout: TIMEOUT_MS });`,
+  `      await page.goto(overrides.url ?? START_URL, { waitUntil: 'commit', timeout: TIMEOUT_MS });`,
   `      await waitForEffect(page as unknown as SettlePage, { timeoutMs: boundStepTimeoutMs(STEP_TIMEOUT_MS, deadline - Date.now()) });`,
   `      // Strict mode: the first step that no locator can perform stops the replay, no later step runs`,
   `      const outcome = await runStepsStrict(steps, async (step, index) => {`,
@@ -379,7 +379,7 @@ const WEB_RUNTIME_HTTP = [
   `      const page = await context.newPage();`,
   `      const webRun = createWebRun(context, page);`,
   `      webRun.secrets.push(...secrets);`,
-  `      await page.goto(overrides.url ?? START_URL, { timeout: Math.max(1, deadline - Date.now()) });`,
+  `      await page.goto(overrides.url ?? START_URL, { waitUntil: 'commit', timeout: Math.max(1, deadline - Date.now()) });`,
   `      await waitForEffect(page as unknown as SettlePage, { timeoutMs: boundStepTimeoutMs(STEP_TIMEOUT_MS, deadline - Date.now()) });`,
   `      session = { browser, context, page, webRun };`,
   `      return session;`,
@@ -985,8 +985,8 @@ const WEB_RUNTIME_CALL = patchLines(WEB_RUNTIME, [
   { at: WEB_CORE_SIGNATURE, replace: [WEB_CORE_SIGNATURE_CALL] },
   { at: `  const storagePath = resolveStorageState();`, replace: [`  const storagePath = resolveStorageState(call);`] },
   {
-    at: `      await page.goto(overrides.url ?? START_URL, { timeout: TIMEOUT_MS });`,
-    replace: [`      await page.goto(overrides.url ?? call.startUrl ?? START_URL, { timeout: TIMEOUT_MS });`],
+    at: `      await page.goto(overrides.url ?? START_URL, { waitUntil: 'commit', timeout: TIMEOUT_MS });`,
+    replace: [`      await page.goto(overrides.url ?? call.startUrl ?? START_URL, { waitUntil: 'commit', timeout: TIMEOUT_MS });`],
   },
   // The step is marked first and skipped after, so the trace reads it from skippedSteps
   { at: marked(`        traceStep(index);`), after: SKIP_STEP_RETURN },
@@ -1004,8 +1004,8 @@ const WEB_RUNTIME_HTTP_CALL = patchLines(WEB_RUNTIME_HTTP, [
     ],
   },
   {
-    at: `      await page.goto(overrides.url ?? START_URL, { timeout: Math.max(1, deadline - Date.now()) });`,
-    replace: [`      await page.goto(overrides.url ?? call.startUrl ?? START_URL, { timeout: Math.max(1, deadline - Date.now()) });`],
+    at: `      await page.goto(overrides.url ?? START_URL, { waitUntil: 'commit', timeout: Math.max(1, deadline - Date.now()) });`,
+    replace: [`      await page.goto(overrides.url ?? call.startUrl ?? START_URL, { waitUntil: 'commit', timeout: Math.max(1, deadline - Date.now()) });`],
   },
   { at: `        const step = steps[index];`, after: SKIP_STEP_CONTINUE },
   {

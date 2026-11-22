@@ -214,7 +214,7 @@ async function replayCore(steps: Step[], args: Record<string, unknown>, final: F
     // Passwords and TOTP seeds are removed from everything this call reports, whichever step fails
     webRun.secrets.push(...secretValues(steps, env));
     const run = async () => {
-      await page.goto(overrides.url ?? START_URL, { timeout: TIMEOUT_MS });
+      await page.goto(overrides.url ?? START_URL, { waitUntil: 'commit', timeout: TIMEOUT_MS });
       await waitForEffect(page as unknown as SettlePage, { timeoutMs: boundStepTimeoutMs(STEP_TIMEOUT_MS, deadline - Date.now()) });
       // Strict mode: the first step that no locator can perform stops the replay, no later step runs
       const outcome = await runStepsStrict(steps, async (step, index) => {

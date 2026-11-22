@@ -201,7 +201,7 @@ async function replayCore(steps: Step[], args: Record<string, unknown>, final: F
       const page = await context.newPage();
       const webRun = createWebRun(context, page);
       webRun.secrets.push(...secrets);
-      await page.goto(overrides.url ?? START_URL, { timeout: Math.max(1, deadline - Date.now()) });
+      await page.goto(overrides.url ?? START_URL, { waitUntil: 'commit', timeout: Math.max(1, deadline - Date.now()) });
       await waitForEffect(page as unknown as SettlePage, { timeoutMs: boundStepTimeoutMs(STEP_TIMEOUT_MS, deadline - Date.now()) });
       session = { browser, context, page, webRun };
       return session;

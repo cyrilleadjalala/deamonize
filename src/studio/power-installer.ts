@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { lstat, readFile, realpath, rmdir, stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import {
   PowerError,
@@ -14,6 +14,7 @@ import {
   type AppData,
   type AutoAddOutcome,
   type AutoAddState,
+  type InstallMode,
   type InstallScope,
   type PowerFilePlan,
   type PowerInfo,
@@ -25,17 +26,23 @@ import type { AutoAddStore } from './auto-add-store.js';
 import type { InstallRecord, InstallRecords } from './install-records.js';
 import { APPROVAL_TIMEOUT_MS, buildServerEntry, buildSnippetText, secretPlaceholders, type ServerEntry } from './mcp-snippet.js';
 import { mergeServer, parseConfig, removeServer, serialize, sha256, targetPaths, type TargetPaths } from './power-config.js';
-import { beginTransaction, inside, realDeepest, type FsOps } from './power-fs.js';
+import { beginTransaction, inside, realDeepest, type FsOps, type Transaction } from './power-fs.js';
+import { checkTargets as sharedCheckTargets, confineKiro as sharedConfineKiro, confineRecordRoot } from './kiro-confine.js';
+import { PowerModeEngine, type PowerSource } from './power-mode.js';
 import {
   POWER_APPROVAL_FAILED,
   POWER_APPROVAL_INVALID,
   POWER_APPROVAL_NO_INSTALL,
   POWER_AUTO_ADD_FAILED,
+  POWER_AUTO_ADD_MODE_CONFLICT,
   POWER_CONFIRM_INVALID,
   POWER_FIELD_REQUIRED,
   POWER_KIRO_OUTSIDE,
+  POWER_MODE_INVALID,
+  POWER_MODE_NEEDS_GLOBAL,
   POWER_NOT_COMPILED,
   POWER_NOTHING_TO_REMOVE,
+  POWER_NOTICE_REMOVES_POWER,
   POWER_PATH_INVALID,
   POWER_PATH_NOT_ALLOWED,
   POWER_PATH_NOT_FOLDER,
@@ -46,7 +53,6 @@ import {
   POWER_SETTINGS_SERVERS_NOT_OBJECT,
   POWER_SETTINGS_TOO_LARGE,
   POWER_SETTINGS_UNREADABLE,
-  POWER_TARGET_LINK,
   POWER_WRITE_FAILED,
 } from './messages/power.js';
 
@@ -81,6 +87,8 @@ interface Source {
   skill: Buffer;
   /** Names (without the prefix) of the secrets the compiled tool needs. */
   required: string[];
+  /** `$schema` of the compiled `mcp.json`, when it is a string. */
+  schema?: string;
 }
 interface Plan {
   scope: InstallScope;
@@ -111,9 +119,14 @@ interface Plan {
   ask: boolean;
   askTools: string[];
   askChosen: boolean;
+  /** Power record of the same (slug, global) that this Direct install removes (the switch). */
+  switchFrom?: InstallRecord;
 }
 interface Confirmation {
   id: string;
+  mode: InstallMode;
+  /** `source.path` of the foreign entry the Preview listed (may be ''). */
+  foreign?: string;
   scope: InstallScope;
   kiroPath: string;
   slug: string;
@@ -151,15 +164,31 @@ function parseScope(value: unknown): InstallScope {
   throw new PowerError(400, POWER_SCOPE_INVALID);
 }
 
+/** Undefined is Direct; only `power` or `mcp` pass; Power needs the global scope. Runs before any path or confirmation. */
+function parseMode(value: unknown, scope: InstallScope): InstallMode {
+  if (value === undefined) return 'mcp';
+  if (value !== 'power' && value !== 'mcp') throw new PowerError(400, POWER_MODE_INVALID);
+  if (value === 'power' && scope === 'project') throw new PowerError(400, POWER_MODE_NEEDS_GLOBAL);
+  return value;
+}
+
 export class StudioPowerInstaller implements PowerInstaller {
   private confirmations: Confirmation[] = [];
   private lastAutoAdd: AutoAddOutcome | undefined;
   private readonly now: () => number;
   private readonly home: string;
+  private readonly engine: PowerModeEngine;
 
   constructor(private readonly deps: PowerInstallerDeps) {
     this.now = deps.now ?? Date.now;
     this.home = deps.home ?? homedir();
+    this.engine = new PowerModeEngine({
+      home: this.home,
+      records: deps.records,
+      ...(deps.fsOps === undefined ? {} : { fsOps: deps.fsOps }),
+      now: this.now,
+      removeDirect: (record, tx) => this.removeDirect(record, tx),
+    });
   }
 
   async info(): Promise<PowerInfo> {
@@ -173,11 +202,21 @@ export class StudioPowerInstaller implements PowerInstaller {
     const kiroHome = join(this.home, '.kiro');
     const records = await this.deps.records.list().catch(() => [] as InstallRecord[]);
     const installs = records
+      .filter((r) => r.slug !== 'daemonize-power' && r.slug !== 'daemonize-agent')
       .filter((r) => app === undefined || r.slug === app.slug)
-      .map((r) => ({ scope: r.scope, slug: r.slug, kiroPath: r.kiroPath, askBeforeChanges: r.askBeforeChanges === true }));
+      .map((r) => ({
+        scope: r.scope,
+        slug: r.slug,
+        kiroPath: r.kiroPath,
+        askBeforeChanges: r.askBeforeChanges === true,
+        // Direct rows keep their exact shape (an absent mode reads as 'mcp'); only a Power row carries the key
+        ...(r.mode === 'power' ? { mode: 'power' as InstallMode } : {}),
+      }));
+    const powersInfo = await stat(join(kiroHome, 'powers')).catch(() => undefined);
     return {
       kiroHome,
       kiroHomeExists: await exists(kiroHome),
+      kiroPowersExists: powersInfo?.isDirectory() === true,
       installs,
       available: source !== undefined,
       defaultWorkspace: this.deps.cwd,
@@ -194,13 +233,16 @@ export class StudioPowerInstaller implements PowerInstaller {
     return buildSnippetText(source.slug, entry);
   }
 
-  async preview(request: { scope: unknown; workspacePath?: unknown }): Promise<PowerPreview> {
+  async preview(request: { scope: unknown; workspacePath?: unknown; mode?: unknown }): Promise<PowerPreview> {
     const scope = parseScope(request.scope);
+    const mode = parseMode(request.mode, scope);
     const app = await this.deps.locate();
+    if (mode === 'power') return this.previewPower(app);
     const plan = await this.plan(app, scope, request.workspacePath);
     const id = randomUUID();
     this.remember({
       id,
+      mode,
       scope,
       kiroPath: plan.kiroPath,
       slug: plan.slug,
@@ -211,6 +253,15 @@ export class StudioPowerInstaller implements PowerInstaller {
       { path: 'settings/mcp.json', outcome: plan.existing === undefined ? 'create' : 'merge' },
       { path: `skills/${plan.slug}/SKILL.md`, outcome: plan.skillExists ? 'replace' : 'create' },
     ];
+    if (plan.switchFrom !== undefined) {
+      // Direct over a Kiro Power: the Power's files are listed as removed (only in this case)
+      const power = plan.switchFrom;
+      for (const written of power.written) {
+        if (written.endsWith('.bak') || !inside(written, power.kiroPath)) continue;
+        const rel = relative(power.kiroPath, written).split(sep).join('/');
+        if (!files.some((f) => f.path === rel)) files.push({ path: rel, outcome: 'remove' });
+      }
+    }
     return {
       confirmationId: id,
       scope,
@@ -225,10 +276,65 @@ export class StudioPowerInstaller implements PowerInstaller {
       ...(plan.otherScopeInstalled === undefined ? {} : { otherScopeInstalled: plan.otherScopeInstalled }),
       askBeforeChanges: plan.ask,
       askBeforeChangesTools: plan.askTools,
+      ...(plan.switchFrom === undefined ? {} : { notices: [{ code: 'removes-power' as const, text: POWER_NOTICE_REMOVES_POWER }] }),
     };
   }
 
-  async install(request: { confirmationId: unknown; kiroPath: unknown; scope: unknown; autoAdd?: unknown; askBeforeChanges?: unknown }): Promise<{
+  /** Power mode Preview: the engine plans (foreign entry shown as a notice), the confirmation keeps mode and foreign path. */
+  private async previewPower(app: ActiveApplication): Promise<PowerPreview> {
+    const { source, ask } = await this.powerSource(app, undefined);
+    const plan = await this.engine.plan(app, source, { allowForeign: 'any', interactive: true });
+    const id = randomUUID();
+    this.remember({
+      id,
+      mode: 'power',
+      scope: 'global',
+      kiroPath: plan.kiroPath,
+      slug: plan.slug,
+      ...(plan.foreign === undefined ? {} : { foreign: plan.foreign.sourcePath }),
+      expires: this.now() + CONFIRM_TTL_MS,
+    });
+    return {
+      ...this.engine.preview(plan),
+      confirmationId: id,
+      scope: 'global',
+      kiroPath: plan.kiroPath,
+      serverName: plan.slug,
+      askBeforeChanges: ask.ask,
+      askBeforeChangesTools: ask.askTools,
+    };
+  }
+
+  /** The compiled tool and the Ask-before-changes value for a Power install of the active application. */
+  private async powerSource(
+    app: ActiveApplication,
+    explicitAsk: boolean | undefined
+  ): Promise<{ source: PowerSource; ask: { ask: boolean; askTools: string[]; askChosen: boolean } }> {
+    const raw = await this.readSource(app);
+    const prior = await this.priorRecord(raw.slug, 'global');
+    const ask = await this.resolveAsk(prior, explicitAsk);
+    const { entry, missing } = await this.buildEntry(app, raw, ask.ask);
+    const source: PowerSource = {
+      slug: raw.slug,
+      ...(app.applicationKey === undefined ? {} : { applicationKey: app.applicationKey }),
+      outDir: app.outDir,
+      entry,
+      required: [...raw.required],
+      missing,
+      ...(raw.schema === undefined ? {} : { sourceSchema: raw.schema }),
+    };
+    return { source, ask };
+  }
+
+  private async priorRecord(slug: string, scope: InstallScope): Promise<InstallRecord | undefined> {
+    try {
+      return (await this.deps.records.list()).find((r) => r.slug === slug && r.scope === scope);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async install(request: { confirmationId: unknown; kiroPath: unknown; scope: unknown; mode?: unknown; autoAdd?: unknown; askBeforeChanges?: unknown }): Promise<{
     written: string[];
     placeholders: string[];
     missingSecrets: string[];
@@ -239,6 +345,7 @@ export class StudioPowerInstaller implements PowerInstaller {
     askBeforeChangesTools: string[];
   }> {
     const scope = parseScope(request.scope);
+    const mode = parseMode(request.mode, scope);
     if (request.askBeforeChanges !== undefined && typeof request.askBeforeChanges !== 'boolean') throw new PowerError(400, POWER_APPROVAL_INVALID);
     const { confirmationId, kiroPath } = request;
     if (typeof confirmationId !== 'string' || typeof kiroPath !== 'string') throw new PowerError(409, POWER_CONFIRM_INVALID);
@@ -246,32 +353,66 @@ export class StudioPowerInstaller implements PowerInstaller {
     const app = await this.deps.locate();
     const index = this.confirmations.findIndex((c) => c.id === confirmationId);
     const stored = index < 0 ? undefined : this.confirmations[index];
-    if (stored === undefined || stored.scope !== scope || stored.kiroPath !== kiroPath || stored.slug !== app.slug) {
+    // A mode mismatch leaves the confirmation unused, like a scope mismatch
+    if (stored === undefined || stored.mode !== mode || stored.scope !== scope || stored.kiroPath !== kiroPath || stored.slug !== app.slug) {
       throw new PowerError(409, POWER_CONFIRM_INVALID);
     }
     this.confirmations.splice(index, 1); // single use
-    const plan = await this.plan(app, scope, stored.workspace, request.askBeforeChanges);
-    if (plan.kiroPath !== stored.kiroPath) throw new PowerError(409, POWER_CONFIRM_INVALID);
+    const explicitAsk = typeof request.askBeforeChanges === 'boolean' ? request.askBeforeChanges : undefined;
 
-    const result = await this.perform(plan, app);
+    let written: string[];
+    let placeholders: string[];
+    let missing: string[];
+    let required: string[];
+    let ask: boolean;
+    let askTools: string[];
+    let workspace: string | undefined;
+    if (mode === 'power') {
+      const { source, ask: askValue } = await this.powerSource(app, explicitAsk);
+      const plan = await this.engine.plan(app, source, { allowForeign: stored.foreign ?? false, interactive: true });
+      if (plan.kiroPath !== stored.kiroPath) throw new PowerError(409, POWER_CONFIRM_INVALID);
+      const result = await this.engine.perform(plan, app, { ask: askValue.ask, chosen: askValue.askChosen });
+      written = result.written;
+      placeholders = secretPlaceholders(source.entry);
+      missing = source.missing;
+      required = source.required;
+      ask = askValue.ask;
+      askTools = askValue.askTools;
+    } else {
+      const plan = await this.plan(app, scope, stored.workspace, request.askBeforeChanges);
+      if (plan.kiroPath !== stored.kiroPath) throw new PowerError(409, POWER_CONFIRM_INVALID);
+      const result = await this.perform(plan, app);
+      written = result.written;
+      placeholders = secretPlaceholders(plan.entry);
+      missing = plan.missing;
+      required = plan.required;
+      ask = plan.ask;
+      askTools = plan.askTools;
+      workspace = plan.workspace;
+    }
     let autoAddSaved: boolean | undefined;
     if (request.autoAdd === true) {
       try {
-        await this.deps.autoAdd.write({ enabled: true, scope, ...(scope === 'project' && plan.workspace !== undefined ? { workspacePath: plan.workspace } : {}) });
+        await this.deps.autoAdd.write({
+          enabled: true,
+          scope,
+          ...(scope === 'project' && workspace !== undefined ? { workspacePath: workspace } : {}),
+          ...(mode === 'power' ? { mode } : {}),
+        });
         autoAddSaved = true;
       } catch {
         autoAddSaved = false;
       }
     }
     return {
-      written: result.written,
-      placeholders: secretPlaceholders(plan.entry),
-      missingSecrets: plan.missing,
-      requiredSecrets: plan.required,
+      written,
+      placeholders,
+      missingSecrets: missing,
+      requiredSecrets: required,
       scope,
       ...(autoAddSaved === undefined ? {} : { autoAddSaved }),
-      askBeforeChanges: plan.ask,
-      askBeforeChangesTools: plan.askTools,
+      askBeforeChanges: ask,
+      askBeforeChangesTools: askTools,
     };
   }
 
@@ -289,12 +430,13 @@ export class StudioPowerInstaller implements PowerInstaller {
     const record = records.find((r) => r.slug === app.slug && r.scope === scope);
     if (record === undefined) throw new PowerError(409, POWER_APPROVAL_NO_INSTALL);
 
+    if (record.mode === 'power') {
+      await this.engine.setApproval(record, value);
+      return { scope, askBeforeChanges: value };
+    }
+
     // Same confinement as the remove path
-    const kiroPath = record.kiroPath;
-    if (!isAbsolute(kiroPath) || basename(kiroPath) !== '.kiro') throw new PowerError(409, POWER_KIRO_OUTSIDE);
-    const base = dirname(kiroPath);
-    if (scope === 'global' && !same(await realDeepest(base), await realDeepest(this.home))) throw new PowerError(409, POWER_KIRO_OUTSIDE);
-    const realKiro = await this.confineKiro(await realDeepest(base), kiroPath);
+    const realKiro = await confineRecordRoot(record, this.home);
     const paths = targetPaths(scope, realKiro, record.slug);
     await this.checkTargets(realKiro, [paths.mcp, paths.backup, paths.skill], paths.skillDir);
 
@@ -345,12 +487,28 @@ export class StudioPowerInstaller implements PowerInstaller {
     const record = records.find((r) => r.slug === app.slug && r.scope === scope);
     if (record === undefined) throw new PowerError(409, POWER_NOTHING_TO_REMOVE);
 
+    if (record.mode === 'power') {
+      const result = await this.engine.remove(record);
+      return { removed: result.removed };
+    }
+    const tx = beginTransaction(this.deps.fsOps);
+    const removed = await this.removeDirect(record, tx);
+    try {
+      await tx.commit();
+    } catch {
+      throw new PowerError(500, POWER_REMOVE_FAILED);
+    }
+    // The files are already restored; a stale record is harmless because removal can be repeated
+    await this.deps.records.delete(record.slug, record.scope).catch(() => undefined);
+    return { removed };
+  }
+
+  /** The Direct removal, shared by `remove` and the Direct-over-Power switch. Queues operations on `tx`, returns the paths it will remove. */
+  private async removeDirect(record: InstallRecord, tx: Transaction): Promise<string[]> {
+    const scope = record.scope;
     // Re-check confinement of what the record names
     const kiroPath = record.kiroPath;
-    if (!isAbsolute(kiroPath) || basename(kiroPath) !== '.kiro') throw new PowerError(409, POWER_KIRO_OUTSIDE);
-    const base = dirname(kiroPath);
-    if (scope === 'global' && !same(await realDeepest(base), await realDeepest(this.home))) throw new PowerError(409, POWER_KIRO_OUTSIDE);
-    const realKiro = await this.confineKiro(await realDeepest(base), kiroPath);
+    const realKiro = await confineRecordRoot(record, this.home);
     const paths = targetPaths(scope, realKiro, record.slug);
     if (!same(paths.skillDir, record.skillDir) && !same(join(kiroPath, 'skills', record.slug), record.skillDir)) {
       throw new PowerError(409, POWER_KIRO_OUTSIDE);
@@ -358,7 +516,6 @@ export class StudioPowerInstaller implements PowerInstaller {
     await this.checkTargets(realKiro, [paths.mcp, paths.backup, paths.skill], paths.skillDir);
 
     // What the config needs
-    const tx = beginTransaction(this.deps.fsOps);
     const removed: string[] = [];
     const bytes = await this.readSettings(paths.mcp);
     if (bytes !== undefined) {
@@ -389,14 +546,7 @@ export class StudioPowerInstaller implements PowerInstaller {
       tx.removeDir(paths.skillDir);
       removed.push(paths.skillDir);
     }
-    try {
-      await tx.commit();
-    } catch {
-      throw new PowerError(500, POWER_REMOVE_FAILED);
-    }
-    // The files are already restored; a stale record is harmless because removal can be repeated
-    await this.deps.records.delete(record.slug, record.scope).catch(() => undefined);
-    return { removed };
+    return removed;
   }
 
   async getAutoAdd(): Promise<AutoAddState> {
@@ -435,11 +585,24 @@ export class StudioPowerInstaller implements PowerInstaller {
       if (setting === undefined) return { status: 'disabled' };
       let outcome: AutoAddOutcome;
       try {
-        if (setting.scope === 'project' && setting.workspacePath === undefined) throw new PowerError(409, POWER_AUTO_ADD_FAILED);
-        const app = await this.deps.locate();
-        const plan = await this.plan(app, setting.scope, setting.workspacePath);
-        const result = await this.perform(plan, app);
-        outcome = { status: result.changed ? 'added' : 'unchanged' };
+        if (setting.mode === 'power') {
+          // Power: never interactive, never replaces a foreign entry, never switches modes
+          if (setting.scope !== 'global') throw new PowerError(409, POWER_AUTO_ADD_FAILED);
+          const app = await this.deps.locate();
+          const { source, ask } = await this.powerSource(app, undefined);
+          const plan = await this.engine.plan(app, source, { allowForeign: false, interactive: false });
+          if (plan.switchFrom !== undefined) throw new PowerError(409, POWER_AUTO_ADD_MODE_CONFLICT);
+          const result = await this.engine.perform(plan, app, { ask: ask.ask, chosen: ask.askChosen });
+          outcome = { status: result.changed ? 'added' : 'unchanged' };
+        } else {
+          if (setting.scope === 'project' && setting.workspacePath === undefined) throw new PowerError(409, POWER_AUTO_ADD_FAILED);
+          const app = await this.deps.locate();
+          const plan = await this.plan(app, setting.scope, setting.workspacePath);
+          // Switching from a Kiro Power needs a Preview the user has seen
+          if (plan.switchFrom !== undefined) throw new PowerError(409, POWER_AUTO_ADD_MODE_CONFLICT);
+          const result = await this.perform(plan, app);
+          outcome = { status: result.changed ? 'added' : 'unchanged' };
+        }
       } catch (error) {
         outcome = { status: 'failed', message: error instanceof PowerError ? error.message : POWER_AUTO_ADD_FAILED };
       }
@@ -459,7 +622,7 @@ export class StudioPowerInstaller implements PowerInstaller {
 
   private remember(entry: Confirmation): void {
     this.prune();
-    this.confirmations = this.confirmations.filter((c) => !(c.scope === entry.scope && same(c.kiroPath, entry.kiroPath)));
+    this.confirmations = this.confirmations.filter((c) => !(c.scope === entry.scope && c.mode === entry.mode && same(c.kiroPath, entry.kiroPath)));
     this.confirmations.push(entry);
     while (this.confirmations.length > CONFIRM_MAX) this.confirmations.shift();
   }
@@ -491,7 +654,8 @@ export class StudioPowerInstaller implements PowerInstaller {
       .filter((n): n is string => n !== undefined)
       .sort();
     // Placeholders only: the entry is rebuilt below, the source is never copied
-    return { slug: app.slug, entry: buildServerEntry(source, resolve(serverJs)), skill, required };
+    const schema = isPlainObject(parsed) && typeof parsed.$schema === 'string' ? parsed.$schema : undefined;
+    return { slug: app.slug, entry: buildServerEntry(source, resolve(serverJs)), skill, required, ...(schema === undefined ? {} : { schema }) };
   }
 
   /** The entry for this application, with the vault status of each required name (names only). */
@@ -517,28 +681,13 @@ export class StudioPowerInstaller implements PowerInstaller {
   }
 
   /** `.kiro` must be a folder whose real path lies inside `base`. Returns its real path (or the plain path when absent). */
-  private async confineKiro(base: string, kiroPath: string): Promise<string> {
-    if (!(await exists(kiroPath))) return join(base, '.kiro');
-    try {
-      const real = await realpath(kiroPath);
-      if (!(await stat(real)).isDirectory()) throw new Error('not a folder');
-      if (!inside(real, base)) throw new Error('outside');
-      return real;
-    } catch {
-      throw new PowerError(409, POWER_KIRO_OUTSIDE);
-    }
+  private confineKiro(base: string, kiroPath: string): Promise<string> {
+    return sharedConfineKiro(base, kiroPath);
   }
 
   /** Every target stays inside the real `.kiro`, is not a link and is a regular file when it exists. */
-  private async checkTargets(realKiro: string, files: string[], skillDir: string): Promise<void> {
-    const dirInfo = await lstat(skillDir).catch(() => undefined);
-    if (dirInfo?.isSymbolicLink() === true) throw new PowerError(409, POWER_TARGET_LINK);
-    for (const file of files) {
-      if (!inside(await realDeepest(dirname(file)), realKiro)) throw new PowerError(409, POWER_KIRO_OUTSIDE);
-      const info = await lstat(file).catch(() => undefined);
-      if (info?.isSymbolicLink() === true) throw new PowerError(409, POWER_TARGET_LINK);
-      if (info !== undefined && !info.isFile()) throw new PowerError(409, POWER_SETTINGS_UNREADABLE);
-    }
+  private checkTargets(realKiro: string, files: string[], skillDir: string): Promise<void> {
+    return sharedCheckTargets(realKiro, files, { linkDirs: [skillDir] });
   }
 
   /** Bytes of `settings/mcp.json`, or undefined when absent. Over the cap is a refusal. */
@@ -619,6 +768,7 @@ export class StudioPowerInstaller implements PowerInstaller {
     } catch {
       priorRecord = undefined;
     }
+    const switchFrom = scope === 'global' && priorRecord?.mode === 'power' ? priorRecord : undefined;
     const { ask, askTools, askChosen } = await this.resolveAsk(priorRecord, typeof explicitAsk === 'boolean' ? explicitAsk : undefined);
     const { entry, missing } = await this.buildEntry(app, source, ask);
     const merged = serialize(mergeServer(root, source.slug, entry));
@@ -660,11 +810,13 @@ export class StudioPowerInstaller implements PowerInstaller {
       ask,
       askTools,
       askChosen,
+      ...(switchFrom === undefined ? {} : { switchFrom }),
     };
   }
 
   /** Writes the plan in one transaction, then stores the record. Nothing is written when the bytes already match. */
   private async perform(plan: Plan, app: ActiveApplication): Promise<{ written: string[]; changed: boolean }> {
+    if (plan.switchFrom !== undefined) return this.performSwitch(plan, app, plan.switchFrom);
     const written = [plan.paths.mcp, plan.paths.skill];
     const changed = plan.configWrite || plan.skillWrite;
     if (changed) {
@@ -687,20 +839,7 @@ export class StudioPowerInstaller implements PowerInstaller {
     const recordStale =
       prior === undefined || prior.askBeforeChanges !== plan.ask || (plan.askChosen && prior.askBeforeChangesChosen !== true);
     if (changed || recordStale) {
-      const backup = plan.configWrite ? plan.existing !== undefined : (prior?.backup ?? false);
-      const record: InstallRecord = {
-        slug: plan.slug,
-        ...(app.applicationKey === undefined ? {} : { applicationKey: app.applicationKey }),
-        scope: plan.scope,
-        kiroPath: plan.kiroPath,
-        written: backup ? [...written, plan.paths.backup] : written,
-        skillDir: plan.paths.skillDir,
-        configSha256: sha256(plan.configWrite ? plan.merged : (plan.existing as Buffer)),
-        backup,
-        installedAt: new Date(this.now()).toISOString(),
-        askBeforeChanges: plan.ask,
-        ...(plan.askChosen ? { askBeforeChangesChosen: true as const } : {}),
-      };
+      const record = this.directRecord(plan, app, prior?.backup ?? false);
       try {
         await this.deps.records.put(record);
       } catch {
@@ -709,6 +848,54 @@ export class StudioPowerInstaller implements PowerInstaller {
       }
     }
     return { written, changed };
+  }
+
+  /** The Install_Record of a Direct install. `priorBackup` is kept when the config is not written again. */
+  private directRecord(plan: Plan, app: ActiveApplication, priorBackup: boolean): InstallRecord {
+    const written = [plan.paths.mcp, plan.paths.skill];
+    const backup = plan.configWrite ? plan.existing !== undefined : priorBackup;
+    return {
+      slug: plan.slug,
+      ...(app.applicationKey === undefined ? {} : { applicationKey: app.applicationKey }),
+      scope: plan.scope,
+      kiroPath: plan.kiroPath,
+      written: backup ? [...written, plan.paths.backup] : written,
+      skillDir: plan.paths.skillDir,
+      configSha256: sha256(plan.configWrite ? plan.merged : (plan.existing as Buffer)),
+      backup,
+      installedAt: new Date(this.now()).toISOString(),
+      askBeforeChanges: plan.ask,
+      ...(plan.askChosen ? { askBeforeChangesChosen: true as const } : {}),
+    };
+  }
+
+  /**
+   * Direct install over a Kiro Power of the same (slug, global): one transaction removes the Power and writes the Direct
+   * files. Record first, as in Power mode: a failed commit puts the Power record back (the files are rolled back).
+   */
+  private async performSwitch(plan: Plan, app: ActiveApplication, power: InstallRecord): Promise<{ written: string[]; changed: boolean }> {
+    const written = [plan.paths.mcp, plan.paths.skill];
+    const record = this.directRecord(plan, app, false);
+    try {
+      await this.deps.records.put(record);
+    } catch {
+      throw new PowerError(500, POWER_WRITE_FAILED);
+    }
+    let rollback: (() => Promise<void>) | undefined;
+    try {
+      const tx = beginTransaction(this.deps.fsOps);
+      rollback = (await this.engine.queueRemove(power, tx)).rollback;
+      if (plan.configWrite && plan.existing !== undefined) tx.write(plan.paths.backup, plan.existing);
+      if (plan.skillWrite) tx.write(plan.paths.skill, plan.skill);
+      if (plan.configWrite) tx.write(plan.paths.mcp, plan.merged); // last
+      await tx.commit();
+    } catch (error) {
+      await rollback?.();
+      await this.deps.records.put(power).catch(() => undefined);
+      if (error instanceof PowerError) throw error;
+      throw new PowerError(500, POWER_WRITE_FAILED);
+    }
+    return { written, changed: true };
   }
 
   /** Puts every file the install touched back to its previous bytes, or removes it. Best effort. */

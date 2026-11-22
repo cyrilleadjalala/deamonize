@@ -112,3 +112,73 @@ describe('power-fs', () => {
     await expect(tx.commit()).rejects.toThrow();
   });
 });
+
+describe('removeDirAside', () => {
+  async function seedPower(): Promise<string> {
+    const dir = join(root, 'installed', 'demo');
+    await mkdir(join(dir, 'steering'), { recursive: true });
+    await writeFile(join(dir, 'POWER.md'), 'power');
+    await writeFile(join(dir, 'steering', 'a.md'), 'steer');
+    return dir;
+  }
+
+  it('removes the folder and leaves no renamed sibling after a commit', async () => {
+    const dir = await seedPower();
+    const tx = beginTransaction();
+    tx.removeDirAside(dir);
+    await tx.commit();
+    expect(await readdir(join(root, 'installed'))).toEqual([]);
+  });
+
+  it('treats a missing folder as removed', async () => {
+    const tx = beginTransaction();
+    tx.removeDirAside(join(root, 'installed', 'none'));
+    await expect(tx.commit()).resolves.toBeUndefined();
+  });
+
+  it('renames the folder back when a later step fails', async () => {
+    const dir = await seedPower();
+    const before = await tree(root);
+    const failing: FsOps = { ...defaultFsOps, writeFile: async () => { throw new Error('injected'); } };
+    const tx = beginTransaction(failing);
+    tx.removeDirAside(dir);
+    tx.write(join(root, 'registry.json'), Buffer.from('new'));
+    await expect(tx.commit()).rejects.toThrow('injected');
+    expect(await tree(root)).toEqual(before);
+  });
+
+  it('fails the commit and restores everything when the rename fails', async () => {
+    const dir = await seedPower();
+    await writeFile(join(root, 'registry.json'), 'old');
+    const before = await tree(root);
+    const failing: FsOps = {
+      ...defaultFsOps,
+      rename: async (from, to) => {
+        if (from === dir) throw new Error('injected busy');
+        return defaultFsOps.rename(from, to);
+      },
+    };
+    const tx = beginTransaction(failing);
+    tx.write(join(root, 'registry.json'), Buffer.from('new'));
+    tx.removeDirAside(dir);
+    await expect(tx.commit()).rejects.toThrow('injected busy');
+    expect(await tree(root)).toEqual(before);
+  });
+
+  it('ignores a failure to delete the renamed folder', async () => {
+    const dir = await seedPower();
+    const failing: FsOps = {
+      ...defaultFsOps,
+      rm: async (path, options) => {
+        if (path.includes('.removing-')) throw new Error('locked');
+        return defaultFsOps.rm(path, options);
+      },
+    };
+    const tx = beginTransaction(failing);
+    tx.removeDirAside(dir);
+    await expect(tx.commit()).resolves.toBeUndefined();
+    const left = await readdir(join(root, 'installed'));
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatch(/^demo\.removing-[0-9a-f]+$/);
+  });
+});

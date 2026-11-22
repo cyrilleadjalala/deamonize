@@ -44,6 +44,7 @@ import {
   POWER_TARGET_LINK,
 } from './messages/power.js';
 import { mergeServer, parseConfig, removeServer, serialize, sha256 } from './power-config.js';
+import { checkTargets as checkTargetsShared, confineKiro as confineKiroShared, confineRecordRoot } from './kiro-confine.js';
 import { beginTransaction, inside, realDeepest, type FsOps } from './power-fs.js';
 
 export interface DaemonizePowerDeps {
@@ -455,45 +456,19 @@ class StudioDaemonizePower implements DaemonizePowerInstaller {
   }
 
   /** `.kiro` must be a folder whose real path lies inside `base`. Returns its real path (or the plain path when absent). */
-  private async confineKiro(base: string, kiroPath: string): Promise<string> {
-    if (!(await exists(kiroPath))) return join(base, '.kiro');
-    try {
-      const real = await realpath(kiroPath);
-      if (!(await stat(real)).isDirectory()) throw new Error('not a folder');
-      if (!inside(real, base)) throw new Error('outside');
-      return real;
-    } catch {
-      throw new PowerError(409, POWER_KIRO_OUTSIDE);
-    }
+  private confineKiro(base: string, kiroPath: string): Promise<string> {
+    return confineKiroShared(base, kiroPath);
   }
 
   /** Re-checks the `.kiro` folder that an install record names. */
-  private async confineRecord(record: InstallRecord): Promise<string> {
-    const kiroPath = record.kiroPath;
-    if (!isAbsolute(kiroPath) || basename(kiroPath) !== '.kiro') throw new PowerError(409, POWER_KIRO_OUTSIDE);
-    const base = dirname(kiroPath);
-    if (record.scope === 'global' && !same(await realDeepest(base), await realDeepest(this.deps.home || homedir()))) {
-      throw new PowerError(409, POWER_KIRO_OUTSIDE);
-    }
-    return this.confineKiro(await realDeepest(base), kiroPath);
+  private confineRecord(record: InstallRecord): Promise<string> {
+    return confineRecordRoot(record, this.deps.home || homedir());
   }
 
   /** Every target stays inside the real `.kiro`, is not a link and is a regular file when it exists. */
-  private async checkTargets(realKiro: string, files: string[]): Promise<void> {
-    for (const file of files) {
-      if (!inside(await realDeepest(dirname(file)), realKiro)) throw new PowerError(409, POWER_KIRO_OUTSIDE);
-      let current = dirname(file);
-      while (inside(current, realKiro) && !same(current, realKiro)) {
-        const dirInfo = await lstat(current).catch(() => undefined);
-        if (dirInfo?.isSymbolicLink() === true) throw new PowerError(409, POWER_TARGET_LINK);
-        current = dirname(current);
-      }
-      const info = await lstat(file).catch(() => undefined);
-      if (info?.isSymbolicLink() === true) throw new PowerError(409, POWER_TARGET_LINK);
-      if (info !== undefined && !info.isFile()) throw new PowerError(409, POWER_SETTINGS_UNREADABLE);
-    }
+  private checkTargets(realKiro: string, files: string[]): Promise<void> {
+    return checkTargetsShared(realKiro, files, { walkParents: true });
   }
-
   private async readSettings(path: string): Promise<Buffer | undefined> {
     const info = await lstat(path).catch(() => undefined);
     if (info === undefined) return undefined;

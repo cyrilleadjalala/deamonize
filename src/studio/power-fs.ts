@@ -62,13 +62,16 @@ export interface Transaction {
   remove(path: string): void;
   /** Queued: deletes a folder and everything in it. A missing folder counts as removed. */
   removeDir(path: string): void;
+  /** Queued: renames the folder to `<name>.removing-<hex>` in the same parent. A rollback renames it back. After a successful commit the renamed folder is deleted, and a failure to delete it is ignored. A missing folder counts as removed. */
+  removeDirAside(path: string): void;
   /** Applies the queue in order. On any failure every touched file and folder is put back and the error is thrown. */
   commit(): Promise<void>;
 }
 
-type Op = { kind: 'write'; path: string; bytes: Buffer } | { kind: 'remove'; path: string } | { kind: 'removeDir'; path: string };
+type Op = { kind: 'write'; path: string; bytes: Buffer } | { kind: 'remove'; path: string } | { kind: 'removeDir'; path: string } | { kind: 'aside'; path: string };
 
 const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+const asideName = (path: string): string => join(dirname(path), `${basename(path)}.removing-${randomBytes(6).toString('hex')}`);
 const tmpName = (path: string): string => join(dirname(path), `${basename(path)}.tmp-${randomBytes(6).toString('hex')}`);
 
 /** Folders from `first` down to `dir` (both included). `first` is the first folder that `mkdir` created. */
@@ -125,6 +128,9 @@ export function beginTransaction(fsOps: FsOps = defaultFsOps): Transaction {
     removeDir(path) {
       ops.push({ kind: 'removeDir', path });
     },
+    removeDirAside(path) {
+      ops.push({ kind: 'aside', path });
+    },
     async commit() {
       if (used) throw new Error('transaction already committed');
       used = true;
@@ -132,6 +138,7 @@ export function beginTransaction(fsOps: FsOps = defaultFsOps): Transaction {
       const treeDirs: string[] = [];
       const createdDirs: string[] = [];
       const temps = new Set<string>();
+      const asides: Array<{ from: string; to: string }> = [];
       let started = false;
       try {
         // 1. snapshot everything that will be touched, before changing anything
@@ -140,6 +147,8 @@ export function beginTransaction(fsOps: FsOps = defaultFsOps): Transaction {
             const files = new Map<string, Buffer>();
             await snapshotTree(op.path, files, treeDirs);
             for (const [file, bytes] of files) if (!previous.has(file)) previous.set(file, bytes);
+          } else if (op.kind === 'aside') {
+            // reversible by a rename: nothing to read
           } else if (!previous.has(op.path)) {
             previous.set(op.path, await readIfThere(op.path));
           }
@@ -158,13 +167,25 @@ export function beginTransaction(fsOps: FsOps = defaultFsOps): Transaction {
             temps.delete(tmp);
           } else if (op.kind === 'remove') {
             await fsOps.rm(op.path, { force: true });
+          } else if (op.kind === 'aside') {
+            const to = asideName(op.path);
+            try {
+              await fsOps.rename(op.path, to);
+              asides.push({ from: op.path, to });
+            } catch (error) {
+              if (!isMissing(error)) throw error;
+            }
           } else {
             await fsOps.rm(op.path, { recursive: true, force: true });
           }
         }
+        // 3. committed: the renamed folders are no longer needed; a failure to delete one is ignored
+        for (const aside of asides) await fsOps.rm(aside.to, { recursive: true, force: true }).catch(() => undefined);
       } catch (error) {
         for (const tmp of temps) await fsOps.rm(tmp, { force: true }).catch(() => undefined);
         temps.clear();
+        // put renamed folders back first, so the restore writes into the original places
+        for (const aside of [...asides].reverse()) await fsOps.rename(aside.to, aside.from).catch(() => undefined);
         if (started) await restore(previous, treeDirs, createdDirs);
         throw error;
       } finally {

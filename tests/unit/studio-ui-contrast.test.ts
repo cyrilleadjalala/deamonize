@@ -51,7 +51,7 @@ function contrast(foreground: string, background: string): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-const SURFACES = ['bg', 'bg-raised', 'panel', 'panel-2', 'kiro-surface-2', 'chip-bg'];
+const SURFACES = ['bg', 'bg-raised', 'panel', 'panel-2', 'tile', 'chip-bg'];
 
 describe('Studio design tokens: text contrast (WCAG AA, 4.5:1)', () => {
   const textOnSurfaces: Array<[string, string[]]> = [
@@ -61,7 +61,8 @@ describe('Studio design tokens: text contrast (WCAG AA, 4.5:1)', () => {
     ['purple', [...SURFACES, 'surface-hover', 'purple-deep']],
     ['purple-hover', ['bg', 'panel', 'panel-2']],
     ['zinc', ['bg-raised', 'bg']],
-    ['code-text', ['kiro-surface-2']],
+    ['code-text', ['kiro-code-bg']],
+    ['terminal-text', ['kiro-code-bg']],
   ];
 
   for (const [foreground, backgrounds] of textOnSurfaces) {
@@ -96,11 +97,17 @@ describe('Studio design tokens: text contrast (WCAG AA, 4.5:1)', () => {
   it('the primary button keeps white text readable on the Kiro violet (the margin is thin, about 4.6:1)', () => {
     tokens.set('white', '#ffffff');
     expect(contrast('white', 'purple-fill')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('white', 'purple-fill-hover')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('an outline button turns into white text on ink when hovered', () => {
+    tokens.set('white', '#ffffff');
+    expect(contrast('white', 'text')).toBeGreaterThanOrEqual(4.5);
   });
 });
 
 describe('Studio design tokens: non-text marks (3:1)', () => {
-  for (const background of ['bg', 'panel', 'panel-2', 'kiro-surface-2']) {
+  for (const background of ['bg', 'panel', 'panel-2', 'kiro-code-bg']) {
     it(`the focus ring on --${background}`, () => {
       expect(contrast('focus', background)).toBeGreaterThanOrEqual(3);
     });

@@ -1,109 +1,103 @@
-/* Daemonize Studio: dark, high contrast, a restrained haunting. No external fonts, images or scripts. */
+/* Daemonize Studio: the light look of kiro.dev, flat and high contrast. No external fonts, images or scripts. */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Kiro design tokens, measured on kiro.dev on 2026-11-17 (see docs/design-tokens.md). Never edit a value without re-measuring. */
-  --kiro-black: #000000;
-  --kiro-neutral: #09090b;
-  --kiro-border: #27272a;
+  /* Kiro design tokens, measured on kiro.dev (see docs/design-tokens.md). Never edit a value without re-measuring. */
+  --kiro-paper: #f2f1f4;
+  --kiro-white: #ffffff;
+  --kiro-ink: #352f3d;
+  --kiro-ink-2: #4a464e;
+  --kiro-code-bg: #211d25;
+  --kiro-code-text: #d4d4d8;
+  --kiro-green-400: #35d482;
   --kiro-surface-1: #19161d;
-  --kiro-surface-2: #211d25;
-  --kiro-surface-3: #28242e;
-  --kiro-surface-4: #352f3d;
-  --kiro-surface-5: #4a464e;
   --kiro-purple-100: #e0ccff;
-  --kiro-purple-200: #d1b6fc;
   --kiro-purple-300: #c59eff;
-  --kiro-purple-400: #9e61ff;
   --kiro-purple-500: #9147ff;
   --kiro-purple-600: #8728e6;
   --kiro-purple-700: #7a0ecd;
   --kiro-purple-800: #622ab7;
   --kiro-purple-900: #471d86;
-  --kiro-text: #fafafa;
-  --kiro-text-2: #c1bec6;
-  --kiro-text-3: #928d9a;
-  --kiro-zinc-400: #a1a1aa;
-  --kiro-green-400: #35d482;
-  --kiro-yellow-400: #f0d033;
-  --kiro-red-400: #f94358;
-  --kiro-blue-400: #6aa0f6;
-  --kiro-teal-400: #45ccd3;
 
-  /* Surfaces and lines: elevation comes from lighter surfaces, not from borders or shadows */
-  --bg: var(--kiro-black);
-  --bg-raised: var(--kiro-neutral);
-  --panel: var(--kiro-surface-1);
-  --panel-2: var(--kiro-surface-3);
-  --surface-hover: var(--kiro-surface-4);
-  --surface-pressed: var(--kiro-surface-5);
-  --chip-bg: var(--kiro-surface-3);
-  --code-bg: var(--kiro-surface-4);
-  --code-line: #4a464f;
-  --code-text: #d4d4d8;
-  --line: var(--kiro-surface-4);
-  --line-strong: var(--kiro-surface-5);
+  /* Surfaces and lines: white cards on the paper grey, thin lines, soft shadows */
+  --bg: var(--kiro-paper);
+  --bg-raised: var(--kiro-white);
+  --panel: var(--kiro-white);
+  --panel-2: #e9e7ed;
+  --tile: #faf9fb;
+  --surface-hover: #e3e0e8;
+  --surface-pressed: #d6d2dd;
+  --chip-bg: #eeecf1;
+  --code-bg: #ebe9ef;
+  --code-line: #dad6e0;
+  --code-text: var(--kiro-code-text);
+  /* What a terminal printed, on the dark code surface */
+  --terminal-text: var(--kiro-green-400);
+  --line: #dcd9e2;
+  --line-strong: #b8b3c1;
 
   /* Text */
-  --text: var(--kiro-text);
-  --muted: var(--kiro-text-2);
-  --muted-2: var(--kiro-text-3);
-  --zinc: var(--kiro-zinc-400);
+  --text: var(--kiro-ink);
+  --muted: var(--kiro-ink-2);
+  --muted-2: #5d5864;
+  --zinc: #615d68;
 
-  /* Accent. Text uses purple-300: the Kiro link colour #9f63ff falls below 4.5:1 on the lighter surfaces */
-  --purple: var(--kiro-purple-300);
-  --purple-hover: var(--kiro-purple-100);
-  --purple-100: var(--kiro-purple-100);
+  /* Accent. Text uses purple-700: white on purple-500 passes, but purple-500 text on the paper grey does not */
+  --purple: var(--kiro-purple-700);
+  --purple-hover: var(--kiro-purple-800);
+  --purple-100: var(--kiro-purple-900);
   --purple-fill: var(--kiro-purple-500);
-  --purple-deep: #2b1d4d;
-  --purple-line: var(--kiro-purple-800);
-  --focus: var(--kiro-purple-300);
+  --purple-fill-hover: var(--kiro-purple-600);
+  --purple-deep: #ede2ff;
+  --purple-line: var(--kiro-purple-300);
+  --focus: var(--kiro-purple-500);
   /* Logo marks: outline shield and check mark, each 3:1 or more on the header (see docs/design-tokens.md) */
   --logo-shield: var(--kiro-purple-500);
-  --logo-check: var(--kiro-purple-300);
+  --logo-check: var(--kiro-purple-800);
 
-  /* Status colours: the Kiro hue as text or icon, a derived dark tint behind it */
-  --warn: var(--kiro-yellow-400);
-  --warn-deep: #2e2708;
-  --warn-line: #6b5a08;
-  --on-warn: #1a1500;
-  --green: var(--kiro-green-400);
-  --green-deep: #0f2f23;
-  --green-line: #1e7a4a;
-  --red: var(--kiro-red-400);
-  --red-deep: #3d1319;
-  --red-line: #8f2434;
-  --red-text: #ffc2ca;
-  --blue: var(--kiro-blue-400);
-  --blue-deep: #112238;
-  --blue-line: #2f5da8;
-  --teal: var(--kiro-teal-400);
+  /* Status colours: a dark hue as text or icon, a light tint of it behind */
+  --warn: #6d4f00;
+  --warn-deep: #fdf0c4;
+  --warn-line: #d8ac1f;
+  --on-warn: #ffffff;
+  --green: #0f6b3f;
+  --green-deep: #dcf3e6;
+  --green-line: #57b385;
+  --red: #b0172f;
+  --red-deep: #fde5e9;
+  --red-line: #e58a98;
+  --red-text: #8a0f24;
+  --blue: #1b4f9e;
+  --blue-deep: #e2ecfc;
+  --blue-line: #7ea3df;
+  --teal: #0b5c63;
 
   /* Shape and depth */
   --radius: 16px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-pill: 999px;
-  --shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  --shadow-pop: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --shadow: 0 1px 3px rgba(53, 47, 61, 0.08);
+  --shadow-pop: 0 12px 28px rgba(53, 47, 61, 0.18);
   --ease: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  /* Kiro sets headings and buttons in its own fixed-width face, which belongs to AWS: the system ones stand in */
+  --mono: "Cascadia Mono", "Cascadia Code", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  /* Replay levels: text colour on a solid dark tint of the same hue */
-  --lv-http: var(--kiro-blue-400);
+  /* Replay levels: dark text on a light tint of the same hue */
+  --lv-http: var(--blue);
   --lv-http-bg: var(--blue-deep);
-  --lv-accessibility: var(--kiro-green-400);
+  --lv-accessibility: var(--green);
   --lv-accessibility-bg: var(--green-deep);
-  --lv-vision: var(--kiro-purple-200);
+  --lv-vision: var(--kiro-purple-800);
   --lv-vision-bg: var(--purple-deep);
-  --lv-coordinates: var(--kiro-teal-400);
-  --lv-coordinates-bg: #0c2f32;
-  --lv-terminal: var(--kiro-yellow-400);
+  --lv-coordinates: var(--teal);
+  --lv-coordinates-bg: #daf2f3;
+  --lv-terminal: var(--warn);
   --lv-terminal-bg: var(--warn-deep);
-  --lv-none: var(--kiro-text-2);
-  --lv-none-bg: var(--kiro-surface-3);
+  --lv-none: var(--kiro-ink-2);
+  --lv-none-bg: var(--chip-bg);
 }
 
 *,
@@ -126,18 +120,6 @@ body {
   line-height: 1.5;
   position: relative;
   -webkit-font-smoothing: antialiased;
-}
-
-/* A faint purple glow, top-left and bottom-right. Decorative only. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(900px 420px at 8% -6%, rgba(145, 71, 255, 0.16), transparent 70%),
-    radial-gradient(700px 380px at 100% 110%, rgba(197, 158, 255, 0.06), transparent 70%);
 }
 
 a {
@@ -172,6 +154,8 @@ h4,
 h5 {
   line-height: 1.25;
   margin: 0;
+  font-family: var(--mono);
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -260,23 +244,11 @@ svg :focus-visible {
   gap: 24px;
   flex-wrap: wrap;
   padding: 14px 28px;
-  background: rgba(0, 0, 0, 0.85);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
   z-index: 20;
-  backdrop-filter: blur(6px);
-}
-
-.app-header::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--purple-fill) 30%, var(--purple) 70%, transparent);
-  opacity: 0.8;
 }
 
 .brand {
@@ -299,7 +271,6 @@ svg :focus-visible {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 8px rgba(145, 71, 255, 0.45));
 }
 
 .brand-text {
@@ -309,13 +280,14 @@ svg :focus-visible {
 }
 
 .brand-name {
+  font-family: var(--mono);
   font-size: 1.25rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 .brand-name strong {
-  font-weight: 800;
+  font-weight: 600;
   color: var(--purple);
 }
 
@@ -337,10 +309,8 @@ svg :focus-visible {
   border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--muted);
-  font-weight: 500;
-  font-size: 0.82rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-family: var(--mono);
+  font-size: 0.86rem;
   border: 1px solid transparent;
 }
 
@@ -351,9 +321,9 @@ svg :focus-visible {
 
 .main-nav a[aria-current="page"] {
   color: var(--text);
-  background: var(--panel-2);
-  border-color: var(--line-strong);
-  box-shadow: inset 0 -2px 0 var(--purple);
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: inset 0 -2px 0 var(--purple-fill);
 }
 
 /* ---------- layout ---------- */
@@ -364,9 +334,9 @@ main {
 }
 
 .view-title {
-  font-size: 1.75rem;
-  font-weight: 750;
-  letter-spacing: -0.01em;
+  font-size: 1.9rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   margin-bottom: 6px;
 }
 
@@ -407,15 +377,15 @@ h2.view-title {
 .card,
 .panel {
   background: var(--panel);
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
 }
 
 .tile,
 .state,
 .legend {
-  background: var(--kiro-surface-2);
-  border: 1px solid transparent;
+  background: var(--tile);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
 
@@ -490,8 +460,8 @@ h2.view-title {
 .btn {
   appearance: none;
   font: inherit;
-  font-weight: 500;
-  font-size: 0.9rem;
+  font-family: var(--mono);
+  font-size: 0.86rem;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
@@ -501,13 +471,13 @@ h2.view-title {
   border-radius: var(--radius);
   background: transparent;
   color: var(--text);
-  border: 1px solid var(--kiro-text);
+  border: 1px solid var(--text);
 }
 
 .btn:hover {
-  background: var(--kiro-text);
-  color: #000;
-  border-color: var(--kiro-text);
+  background: var(--text);
+  color: #fff;
+  border-color: var(--text);
 }
 
 .btn[aria-pressed="true"] {
@@ -583,9 +553,9 @@ h2.view-title {
 }
 
 .btn-primary:hover {
-  background: #fff;
-  border-color: #fff;
-  color: #000;
+  background: var(--purple-fill-hover);
+  border-color: var(--purple-fill-hover);
+  color: #fff;
 }
 
 .btn:disabled {
@@ -627,9 +597,13 @@ h2.view-title {
 
 /* Kiro check boxes: 16 px, violet when checked */
 input[type="checkbox"] {
-  accent-color: var(--kiro-purple-500);
+  accent-color: var(--purple-fill);
   width: 16px;
   height: 16px;
+}
+
+input[type="radio"] {
+  accent-color: var(--purple-fill);
 }
 
 .input::placeholder {
@@ -1222,8 +1196,7 @@ select.input {
   top: 14px;
   bottom: 14px;
   width: 2px;
-  background: linear-gradient(var(--purple-fill), var(--purple));
-  opacity: 0.6;
+  background: var(--purple-line);
 }
 
 .step {
@@ -1341,7 +1314,7 @@ select.input {
   object-fit: contain;
   border-radius: 8px;
   border: 1px solid var(--line-strong);
-  background: repeating-conic-gradient(var(--kiro-surface-1) 0% 25%, var(--kiro-surface-2) 0% 50%) 0 0 / 14px 14px;
+  background: repeating-conic-gradient(var(--panel-2) 0% 25%, var(--panel) 0% 50%) 0 0 / 14px 14px;
 }
 
 .thumb figcaption {
@@ -1434,7 +1407,7 @@ select.input {
 
 .code-block {
   margin: 0;
-  background: var(--kiro-surface-2);
+  background: var(--kiro-code-bg);
   color: var(--code-text);
   border: 1px solid transparent;
   border-radius: 6px;
@@ -1463,12 +1436,12 @@ select.input {
   margin-bottom: 8px;
 }
 
-/* Kiro tabs: a #27272a tray, the selected tab sits on #09090b */
+/* Tabs: a grey tray, the selected tab on white */
 .toolbar-group {
   display: inline-flex;
   gap: 4px;
   align-items: center;
-  background: var(--kiro-border);
+  background: var(--panel-2);
   padding: 4px;
   border-radius: var(--radius-md);
 }
@@ -1488,10 +1461,10 @@ select.input {
 }
 
 .toolbar-group .btn[aria-pressed="true"] {
-  background: var(--kiro-neutral);
+  background: var(--panel);
   color: var(--text);
   border-color: transparent;
-  box-shadow: none;
+  box-shadow: var(--shadow);
 }
 
 .graph-status {
@@ -1521,7 +1494,7 @@ select.input {
   border: 1px solid var(--line-strong);
   cursor: grab;
   touch-action: none;
-  background: radial-gradient(circle at 50% 0, var(--kiro-surface-1), var(--bg-raised) 70%);
+  background: var(--panel);
 }
 
 .graph-canvas.panning {
@@ -1755,7 +1728,7 @@ select.input {
   display: block;
   height: 100%;
   width: 40%;
-  background: linear-gradient(90deg, var(--purple-fill), var(--purple));
+  background: var(--purple-fill);
   border-radius: 3px;
 }
 
@@ -2042,11 +2015,11 @@ select.input {
   white-space: pre;
   overflow: auto;
   max-height: 420px;
-  color: var(--green);
+  color: var(--terminal-text);
 }
 
 .pg-term code {
-  color: var(--green);
+  color: var(--terminal-text);
 }
 
 .pg-shot img {
@@ -2121,11 +2094,6 @@ select.input {
   body {
     background: #fff !important;
     color: #000 !important;
-  }
-
-  body::before,
-  .app-header::after {
-    display: none;
   }
 
   .app-header,

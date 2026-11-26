@@ -36,7 +36,7 @@ function token(name: string, scope: string): string {
   const ref = value.match(/^var\(--([a-z0-9-]+)\)$/);
   return ref ? token(ref[1], scope) : value;
 }
-const dark = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')));
+const screen = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')));
 const printAt = css.indexOf('@media print');
 const print = css.slice(css.indexOf(':root', printAt), css.indexOf('}', css.indexOf(':root', printAt)));
 describe('favicon.svg', () => {
@@ -75,7 +75,7 @@ describe('inline logo of index.html', () => {
     expect(logo).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb|hsl|style=/);
     for (const name of ['logo-shield', 'logo-check']) {
       expect(logo).toContain(`var(--${name})`);
-      expect(dark).toContain(`--${name}:`);
+      expect(screen).toContain(`--${name}:`);
     }
   });
   it('has no ghost gradient, ellipse or url() reference', () => {
@@ -90,8 +90,7 @@ describe('inline logo of index.html', () => {
 });
 describe('logo contrast (3:1 per mark against its backdrop)', () => {
   const backdrops: Array<[string, string, string]> = [
-    ['favicon surface', '#19161d', dark],
-    ['dark header', token('bg', dark), dark],
+    ['light header', token('bg', screen), screen],
     ['print header', '#ffffff', print],
   ];
   for (const [label, backdrop, scope] of backdrops) {
@@ -101,8 +100,13 @@ describe('logo contrast (3:1 per mark against its backdrop)', () => {
       });
     }
   }
-  it('the favicon colours equal the tokens of the dark theme', () => {
-    expect(token('logo-shield', dark)).toBe('#9147ff');
-    expect(token('logo-check', dark)).toBe('#c59eff');
+  it('the favicon marks are readable on its dark surface', () => {
+    for (const stroke of [...favicon.matchAll(/stroke="(#[0-9a-f]{6})"/g)].map((m) => m[1]!)) {
+      expect(contrast(stroke, '#19161d')).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('the header logo uses the Kiro violet and a darker one for the check mark', () => {
+    expect(token('logo-shield', screen)).toBe('#9147ff');
+    expect(token('logo-check', screen)).toBe('#622ab7');
   });
 });

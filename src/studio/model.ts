@@ -300,18 +300,46 @@ export interface WriteStepView {
   kind: 'login' | 'action';
 }
 
+/** Words a sign-in button is named with. "Sign up", "Register" or "Connect account" are not among them. */
+const SIGN_IN_NAME = /\b(?:sign[ -]?in|log[ -]?in|se connecter|connexion|s['\u2019]identifier)\b/i;
+const PASSWORD_REF = /PASS/i;
+
 /**
- * The steps that write (risk other than `read`), in order. The first write is the login when a secret step comes
- * before it. `summary` is `none`, `login-only` (the login is the only write) or `actions`.
+ * True for the step that only signs in: it opens a session and changes nothing in the application, so a tool does not
+ * write because of it. Deliberately narrow, and a doubt keeps the step a write: it is the first step that writes, a
+ * user name and exactly one password were typed before it, and it is a click on a control named like a sign-in, or
+ * Enter in the password field itself.
+ */
+export function isSignInStep(steps: readonly WorkflowStep[], index: number): boolean {
+  const step = steps[index];
+  if (step === undefined || step.risk !== 'write') return false;
+  const before = steps.slice(0, index);
+  if (before.some((s) => (s.risk ?? 'read') !== 'read')) return false;
+  // Two passwords are a change of password or a registration, none is no sign-in
+  const passwords = before.filter((s) => s.actionType === 'type' && isSecretStep(s) && PASSWORD_REF.test(s.secretRef ?? 'PASSWORD'));
+  if (passwords.length !== 1) return false;
+  if (!before.some((s) => s.actionType === 'type' && !isSecretStep(s))) return false;
+  if (step.actionType === 'click') return SIGN_IN_NAME.test(step.anchor?.name ?? step.label ?? '');
+  const previous = steps[index - 1];
+  return step.actionType === 'keypress' && step.value === 'Enter' && previous === passwords[0] && previous?.selectors?.[0] === step.selectors?.[0];
+}
+
+/**
+ * The steps that write (risk other than `read`), in order, without the sign-in (`isSignInStep`). Of the others, the
+ * first write is shown as `login` when a secret step comes before it. `summary` is `none`, `login-only` (that login is
+ * the only write) or `actions`.
  */
 export function writeStepsOf(workflow: Workflow): { writeSteps: WriteStepView[]; writeSummary: 'none' | 'login-only' | 'actions' } {
   const steps = workflow.steps ?? [];
   const writeSteps: WriteStepView[] = [];
   let loginIndex: number | undefined;
+  // Once the sign-in is recognised, no later write is "the login"
+  let signedIn = false;
   steps.forEach((step, index) => {
     const risk = step.risk ?? 'read';
-    if (risk === 'read') return;
-    if (writeSteps.length === 0 && steps.slice(0, index).some(isSecretStep)) loginIndex = index;
+    if (isSignInStep(steps, index)) signedIn = true;
+    if (risk === 'read' || isSignInStep(steps, index)) return;
+    if (writeSteps.length === 0 && !signedIn && steps.slice(0, index).some(isSecretStep)) loginIndex = index;
     const label = step.label !== undefined && step.label.trim() !== '' ? clipText(step.label, 80) : `${step.actionType} ${index + 1}`;
     writeSteps.push({ index, label, risk, kind: index === loginIndex ? 'login' : 'action' });
   });
@@ -347,12 +375,14 @@ export interface WorkflowView {
 /** The number of steps of each risk, and the highest one. The one definition of the risk of a tool. */
 function riskCounts(workflow: Workflow): { read: number; write: number; delete: number; highest: 'read' | 'write' | 'delete' } {
   const risk = { read: 0, write: 0, delete: 0 };
-  for (const step of workflow.steps ?? []) risk[step.risk ?? 'read'] += 1;
+  const steps = workflow.steps ?? [];
+  // A sign-in counts as a read: it changes nothing in the application
+  steps.forEach((step, index) => (risk[isSignInStep(steps, index) ? 'read' : (step.risk ?? 'read')] += 1));
   return { ...risk, highest: risk.delete > 0 ? 'delete' : risk.write > 0 ? 'write' : 'read' };
 }
 
 /**
- * The risk of a tool: `delete` when any step deletes, else `write` when any step writes (a login counts), else `read`.
+ * The risk of a tool: `delete` when any step deletes, else `write` when any step writes (the sign-in does not), else `read`.
  * Used by the Studio views, the Power_Installer and the compiler (the firewall table), so one function defines it.
  */
 export function toolRiskOf(workflow: Workflow): 'read' | 'write' | 'delete' {
@@ -384,7 +414,10 @@ export function buildWorkflowView(set: WorkflowSet, workflow: Workflow, outputs:
     unusedSecrets: unused,
     secretsBasis: !outputs.flags.compiled ? ('not-compiled' as const) : http ? ('http' as const) : ('ui-only' as const),
     ...writeStepsOf(workflow),
-    steps: steps.map((step, index) => stepView(step, index, set.targetType)),
+    steps: steps.map((step, index) => {
+      const view = stepView(step, index, set.targetType);
+      return isSignInStep(steps, index) ? { ...view, risk: 'read' as const } : view;
+    }),
     stepCount: (workflow.steps ?? []).length,
     ...(workflow.finalScreenId === undefined ? {} : { finalScreenId: workflow.finalScreenId }),
     hasResultZone: workflow.resultZone !== undefined,

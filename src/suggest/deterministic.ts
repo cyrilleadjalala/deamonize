@@ -6,6 +6,7 @@ import { ToolNameDeriver } from '../compiler/tool-name-deriver.js';
 import type { Workflow, WorkflowSet, WorkflowStep } from '../types.js';
 import { suggestResultZone } from './html-zone.js';
 import { cleanDescription, isValidVariableName, stripControl } from './sanitize.js';
+import { toolRiskOf } from '../studio/model.js';
 import type {
   CandidateVariable,
   CorrelatedParam,
@@ -93,9 +94,9 @@ export function describeSteps(workflow: Workflow): string | undefined {
   if (phrases.length > shown.length) text += ` and ${phrases.length - shown.length} more step${phrases.length - shown.length > 1 ? 's' : ''}`;
   if (parent !== undefined) text += ` in ${parent}`;
   text += '.';
-  const risks = new Set(workflow.steps.map((s) => s.risk ?? 'read'));
-  if (risks.has('delete')) text += ' Deletes data.';
-  else if (risks.has('write')) text += ' Writes data.';
+  const risk = toolRiskOf(workflow);
+  if (risk === 'delete') text += ' Deletes data.';
+  else if (risk === 'write') text += ' Writes data.';
   else text += ' Read only.';
   return cleanDescription(text);
 }

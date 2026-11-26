@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as nodePath from 'node:path';
 import type { FsPort } from './cli-locator';
-import { DAEMONIZE_PACKAGE, MIN_NODE_MAJOR } from './install-constants';
+import { DAEMONIZE_PACKAGE, DAEMONIZE_SOURCE, MIN_NODE_MAJOR } from './install-constants';
 import type { Redactor } from './ports';
 export interface InstallerPorts {
   locateNode(): Promise<string | undefined>;
@@ -64,7 +64,7 @@ export async function installCli(ports: InstallerPorts, target: string, platform
   };
   const install = await ports.run(
     node,
-    [npmCli, 'install', '--prefix', staging, '--no-audit', '--no-fund', DAEMONIZE_PACKAGE],
+    [npmCli, 'install', '--prefix', staging, '--no-audit', '--no-fund', DAEMONIZE_SOURCE],
     { cwd, timeoutMs: INSTALL_TIMEOUT_MS },
   );
   if (install.code !== 0) return fail(tailOf(install.output, ports.redact));

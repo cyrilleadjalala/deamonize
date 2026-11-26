@@ -7,6 +7,7 @@
   },
   "scripts": {
     "build": "tsc && node scripts/copy-studio-ui.mjs",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",

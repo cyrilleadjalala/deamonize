@@ -20,6 +20,7 @@ A small Kiro extension to create, list, test and connect Daemonize tools from th
 - Node.js 20 or newer, to build the extension and to run the Daemonize program.
 - A folder open in Kiro. The Daemonize program runs in that folder. Open a normal local folder. Untrusted and virtual workspaces are not supported.
 - The Daemonize program, installed in the folder (`node_modules/.bin/daemonize`), or on your PATH, or chosen by you with the `daemonize.cliPath` setting. It must be a version that knows `daemonize studio --machine`.
+- Without one, **Install Daemonize** downloads the project's repository from GitHub and builds it in the extension's own folder. It needs git, an internet connection and a few minutes.
 
 ## Build and package
 

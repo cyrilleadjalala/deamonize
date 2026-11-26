@@ -134,7 +134,7 @@ export const S = Object.freeze({
   installDone: 'Daemonize is installed.',
   installNoNode: 'Node.js 20 or newer is needed. Install it, then try again.',
   openNodeDownload: 'Open the Node.js download page',
-  installFailed: 'Check your internet connection, then try again.',
+  installFailed: 'Check your internet connection and that git is installed, then try again.',
   installRejected: 'The installed program is not the one this extension needs. Try again.',
   installAlready: 'Daemonize is already installed.',
 

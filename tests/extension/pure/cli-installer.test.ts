@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { installCli, locateNpmCli, type InstallerPorts } from '../../../kiro-extension/src/core/cli-installer';
-import { DAEMONIZE_PACKAGE } from '../../../kiro-extension/src/core/install-constants';
+import { DAEMONIZE_PACKAGE, DAEMONIZE_SOURCE } from '../../../kiro-extension/src/core/install-constants';
 import type { FsPort } from '../../../kiro-extension/src/core/cli-locator';
+import extension from '../../../kiro-extension/package.json' with { type: 'json' };
+import program from '../../../package.json' with { type: 'json' };
 
 type Run = InstallerPorts['run'];
 interface Fake { ports: InstallerPorts; runs: Array<{ command: string; args: string[] }>; removed: string[]; moved: Array<[string, string]> }
@@ -40,6 +42,11 @@ describe('locateNpmCli', () => {
 });
 
 describe('installCli', () => {
+  it('asks for a program that builds itself after the download, under the folder name it expects', () => {
+    expect(program.scripts.prepare).toBe('npm run build');
+    expect(program.name).toBe(DAEMONIZE_PACKAGE);
+  });
+
   it('installs in a staging folder with an argument array, checks it, and moves it into place', async () => {
     const f = fake();
     const result = await installCli(f.ports, '/g/cli', 'linux');
@@ -49,7 +56,10 @@ describe('installCli', () => {
     expect(install.args.slice(0, 2)).toEqual([NPM, 'install']);
     expect(install.args).toContain('--no-audit');
     expect(install.args).toContain('--no-fund');
-    expect(install.args.at(-1)).toBe(DAEMONIZE_PACKAGE);
+    // The repository of the project, never a package of the npm registry that has the same name
+    expect(install.args.at(-1)).toBe(DAEMONIZE_SOURCE);
+    expect(DAEMONIZE_SOURCE).toBe(`github:${/github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/.exec(extension.repository.url)![1]}`);
+    expect(install.args).not.toContain(DAEMONIZE_PACKAGE);
     const prefix = install.args[install.args.indexOf('--prefix') + 1]!;
     expect(prefix).toMatch(/^\/g\/cli\.new-[0-9a-f]+$/);
     expect(f.moved).toEqual([[prefix, '/g/cli']]);

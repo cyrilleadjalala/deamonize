@@ -1,10 +1,12 @@
 import type { ActivityApi } from './ports';
-import type { ApprovalRow } from './types';
+import type { ActivityRow, ApprovalRow } from './types';
 
 export interface ApprovalWatcherDeps {
   api: () => ActivityApi | undefined;
   notify(row: ApprovalRow): void;
   clear(id: string): void;
+  /** The recent calls are not the ones of the last poll: a call ended. They are read only when this is set. */
+  activityChanged?(): void;
   setTimeout: typeof setTimeout;
   clearTimeout: typeof clearTimeout;
   /** Default 2000. */
@@ -19,8 +21,15 @@ export interface ApprovalWatcher {
 const DEFAULT_EVERY_MS = 2000;
 /** After failed polls the wait doubles, up to this many times the normal interval. */
 const MAX_BACKOFF_FACTOR = 5;
+/** As many calls as the Activity section shows. */
+const RECENT = 5;
 
-/** Polls the questions every 2 s. A new id is announced once; an id that left the list is cleared. One poll in flight at a time. */
+const signatureOf = (rows: ActivityRow[]): string => JSON.stringify(rows.map((r) => [r.at, r.tool, r.decision, r.success]));
+
+/**
+ * Polls the questions every 2 s. A new id is announced once; an id that left the list is cleared. The recent calls are
+ * read after them: an answered question leaves the list before its call ends. One poll in flight at a time.
+ */
 export function createApprovalWatcher(deps: ApprovalWatcherDeps): ApprovalWatcher {
   const every = deps.everyMs ?? DEFAULT_EVERY_MS;
   let running = false;
@@ -29,6 +38,22 @@ export function createApprovalWatcher(deps: ApprovalWatcherDeps): ApprovalWatche
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: ApprovalRow[] = [];
   const known = new Set<string>();
+  /** The recent calls of the last read; undefined until the first one. */
+  let calls: string | undefined;
+
+  const readCalls = async (api: ActivityApi, gen: number): Promise<void> => {
+    if (deps.activityChanged === undefined) return;
+    try {
+      const result = await api.activity(RECENT);
+      if (gen !== generation || !result.ok) return;
+      const seen = signatureOf(result.data);
+      const changed = calls !== undefined && seen !== calls;
+      calls = seen;
+      if (changed) deps.activityChanged();
+    } catch {
+      // The next poll reads them again; a failure here never slows the questions down
+    }
+  };
 
   const schedule = (gen: number): void => {
     const wait = Math.min(every * 2 ** failures, every * MAX_BACKOFF_FACTOR);
@@ -69,6 +94,7 @@ export function createApprovalWatcher(deps: ApprovalWatcherDeps): ApprovalWatche
         if (result.ok) {
           apply(result.data);
           ok = true;
+          await readCalls(api, gen);
         }
       }
     } catch {
@@ -95,6 +121,7 @@ export function createApprovalWatcher(deps: ApprovalWatcherDeps): ApprovalWatche
       for (const id of [...known]) deps.clear(id);
       known.clear();
       pending = [];
+      calls = undefined;
     },
     get pending() {
       return pending;

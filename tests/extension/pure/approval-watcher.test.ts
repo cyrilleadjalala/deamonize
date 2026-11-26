@@ -56,6 +56,47 @@ describe('approval watcher', () => {
     expect(waits).toEqual([4000, 8000, 10000, 10000, 10000, 2000]);
   });
 
+  it('tells when a call ends, even after its question left the list; the first read of each run tells nothing', async () => {
+    const call = (tool: string, success = true) => ({ at: `2025-01-01T00:00:0${tool.length}Z`, tool, decision: 'approved', success });
+    const histories = [[call('a')], [call('a')], 'fail', 'throw', [call('bb', false), call('a')], [call('bb', false), call('a')], []] as const;
+    const timers: Array<() => void> = [];
+    let reads = 0;
+    let told = 0;
+    const api = {
+      approvals: async () => ({ ok: true, status: 200, data: [] }),
+      activity: async (limit: number) => {
+        expect(limit).toBe(5);
+        const next = histories[Math.min(reads++, histories.length - 1)];
+        if (next === 'throw') throw new Error('network');
+        return next === 'fail' ? { ok: false, status: 500, error: 'x' } : { ok: true, status: 200, data: next };
+      },
+    } as unknown as ActivityApi;
+    const waits: number[] = [];
+    const watcher = createApprovalWatcher({
+      api: () => api,
+      notify: () => undefined,
+      clear: () => undefined,
+      activityChanged: () => { told += 1; },
+      setTimeout: ((fn: () => void, ms: number) => { timers.push(fn); waits.push(ms); return timers.length; }) as unknown as typeof setTimeout,
+      clearTimeout: (() => undefined) as unknown as typeof clearTimeout,
+    });
+    const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+    const next = async (): Promise<void> => { timers.shift()?.(); await settle(); };
+    watcher.start();
+    await settle();
+    const seen = [told];
+    for (let i = 1; i < histories.length; i++) { await next(); seen.push(told); }
+    expect(seen).toEqual([0, 0, 0, 0, 1, 1, 2]);
+    expect(new Set(waits)).toEqual(new Set([2000]));
+    watcher.stop();
+    timers.length = 0;
+    reads = 0;
+    watcher.start();
+    await settle();
+    expect(told).toBe(2);
+    watcher.stop();
+  });
+
   it('start twice runs one loop; stop ends it', async () => {
     const s = setup([[]]);
     s.watcher.start();

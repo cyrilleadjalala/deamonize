@@ -48,6 +48,7 @@ export function registerApprovalCommands(controller: Controller): vscode.Disposa
       controller.refresh();
     },
     clear: () => controller.refresh(),
+    activityChanged: () => controller.refresh(),
     setTimeout,
     clearTimeout,
   });

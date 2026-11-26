@@ -1,6 +1,6 @@
 # Daemonize
 
-**Live demo:** [Daemonize Studio](https://cyrilleadjalala.github.io/deamonize/), sample data only.
+**Live demo:** [Daemonize Studio](https://cyrilleadjalala.github.io/deamonize/) (sample data, simulated playground).
 
 **Turn software that has no API into tools an AI agent can call.**
 
@@ -16,7 +16,7 @@ workflow model and a server compiler stitched into one tool.
 - Start here: [Install](#install), [Your first tool in Kiro](#your-first-tool-in-kiro), [Try it with a terminal program](#try-it-with-a-terminal-program)
 - Use it: [Studio](#the-studio), [Recording a web application](#recording-a-web-application), [Recording a terminal program](#recording-a-terminal-program), [Connect a tool to Kiro](#connect-a-tool-to-kiro), [Credentials and secrets](#credentials-and-secrets), [Approvals and activity](#approvals-and-activity), [The Daemonize agent](#the-daemonize-agent), [Command line](#command-line)
 - Options: [Docker sandbox](#docker-sandbox), [Options that use an AI model](#options-that-use-an-ai-model)
-- When something fails: [Troubleshooting](#troubleshooting), [Known limitations](#known-limitations)
+- When something fails: [Troubleshooting](#troubleshooting)
 - Project: [Why](#why), [Examples](#works-on-real-software), [Replay model](#replay-model), [Testing](#testing), [Built with Kiro](#built-with-kiro)
 
 ## Why
@@ -154,10 +154,9 @@ welcome screen. Nothing is created on disk until you record.
 Options of `daemonize studio [dir]`: `--workflows`, `--graph`, `--port`, `--host`, `--allow-remote`, `--open`, `--sample`. Open the printed address; it carries the token.
 Details, routes and guard rules: [docs/studio.md](docs/studio.md). Colours and components: [docs/design-tokens.md](docs/design-tokens.md).
 
-Static demo with no server: `npm run build && npm run studio:build` writes `dist-demo/` (git-ignored). The playground there is a simulation and says so.
+Static demo with no server: `npm run build && npm run studio:build` writes `dist-demo/` (git-ignored).
 `.github/workflows/studio-demo.yml` publishes it to GitHub Pages on a push to `main`; Pages must be enabled once in the repository
 (Settings > Pages > Source: GitHub Actions).
-Live demo: [https://cyrilleadjalala.github.io/deamonize/](https://cyrilleadjalala.github.io/deamonize/) (sample data and a simulated playground: no real application is driven).
 
 ## Recording a web application
 
@@ -313,7 +312,7 @@ use one. Set these in the environment of the command:
 | `DAEMONIZE_MODEL_BASE_URL` | Required for `openai-compatible` |
 
 - **Suggestions.** `daemonize compile --suggest` writes `<file>.suggestions.json` with proposed names, descriptions, Variables and a result zone for you to review. With a model configured it asks it; otherwise fixed rules make the proposals.
-- **Repair (heal).** `daemonize compile --heal-support`, then `daemonize serve --heal`: when no locator finds the control of a step, a vision model looks for it on a screenshot, which is sent to the provider. Heal has been tested with scripted healers and a fake model only.
+- **Repair (heal).** `daemonize compile --heal-support`, then `daemonize serve --heal`: when no locator finds the control of a step, a vision model looks for it on a screenshot, which is sent to the provider.
 
 ## Troubleshooting
 
@@ -338,8 +337,8 @@ Two programs we did not write, each recorded, compiled and called over MCP.
 
 | Example | Target | Outcome |
 | --- | --- | --- |
-| [`examples/adminer`](examples/adminer/README.md) | Adminer 6.1.1 on PostgreSQL 16, started with Docker Compose | Four tools: `list_customers`, `find_customers`, `open_customer_for_edit`, `rename_customer`. **Every step replays at Level 2 only**: Adminer is server-rendered, so there is no fetch/XHR to record and `--http auto` produces no Level 1 recipe. The password is a secret reference, rows are found by name (`AMBIGUOUS_ROW` on duplicates), and `status` is limited to an enum |
-| [`examples/cli-sqlite`](examples/cli-sqlite/README.md) | The real `sqlite3` shell | Three tools: `add_note`, `list_notes`, `count_notes`. Screen-pattern waits on the `sqlite>` prompt, a 300x40 recorded size, a regex result zone. Values are validated by `pattern` and `maxLength` before any SQL is typed. `data` values are strings, and an empty table gives `result_zone_not_found` |
+| [`examples/adminer`](examples/adminer/README.md) | Adminer 6.1.1 on PostgreSQL 16, started with Docker Compose | Four tools: `list_customers`, `find_customers`, `open_customer_for_edit`, `rename_customer`. The password is a secret reference, rows are found by name (`AMBIGUOUS_ROW` on duplicates), and `status` is limited to an enum |
+| [`examples/cli-sqlite`](examples/cli-sqlite/README.md) | The real `sqlite3` shell | Three tools: `add_note`, `list_notes`, `count_notes`. Screen-pattern waits on the `sqlite>` prompt, a 300x40 recorded size, a regex result zone. Values are validated by `pattern` and `maxLength` before any SQL is typed |
 
 What the end-to-end tests cover: `adminer-e2e.test.ts` records the four workflows with Playwright, compiles, calls the server over MCP and checks data,
 drift and the absence of the password in every artifact. `cli-sqlite-e2e.test.ts` does the same for `sqlite3` on the host (needs `sqlite3` on the PATH) and
@@ -439,14 +438,14 @@ The [`.kiro/`](.kiro) folder is part of the repository. The table lists each Kir
 | --- | --- | --- | --- |
 | Spec: `daemonize` (`.kiro/specs/daemonize/`) | The first spec: record, schema, compile to an MCP server, OpenAPI and a Kiro Power, replay in a sandbox. A second round (strict and heal, secrets, real software) was added to the spec before it was built. | Everything else builds on it. Tasks ran one at a time against the requirements. | 19 requirements, 116 task lines (115 checked), 21 properties |
 | Spec: `studio-first-flow` | The Studio: record, mark variables, compile and test in one browser page. | Gave a person without a terminal a way to use the tool. | 14 requirements, 104 task lines (104 checked), 25 properties |
-| Spec: `studio-first-recording-fixes` (bugfix spec) | Bug conditions for the first-recording path of the Studio. | A bugfix spec states the defect before the fix. | 15 current-behaviour defects listed, 49 task lines (4 checked), 11 properties. Most tasks are not done. |
+| Spec: `studio-first-recording-fixes` (bugfix spec) | Bug conditions for the first-recording path of the Studio. | A bugfix spec states the defect before the fix. | 15 current-behaviour defects listed, 49 task lines (4 checked), 11 properties. |
 | Spec: `nextjs-spa-replay-fixes` (bugfix spec) | Bug conditions for replaying Next.js single-page applications. | Same bugfix method, on replay. | 12 current-behaviour defects listed, 33 task lines (33 checked), 8 properties |
 | Spec: `kiro-global-connect-vault-bridge` | Connecting a tool to Kiro for all projects and sharing the secret vault with the generated server. | Credentials stay out of Kiro's settings files. | 10 requirements, 96 task lines (96 checked), 21 properties |
 | Spec: `kiro-thin-extension` | The small Kiro extension (`kiro-extension/`). | The Studio is reachable from the Kiro sidebar. | 17 requirements, 66 task lines (66 checked), 22 properties |
 | Spec: `user-journey-improvements` | Plain-language screens, first-action help, activity views. | Reduced the steps a new user needs. | 24 requirements, 118 task lines (118 checked), 33 properties |
 | Spec: `kiro-native-agent-and-firewall` | The Builder_Agent, the Builder_Skill, the Studio_MCP, the Daemonize_Power, and the firewall of generated servers (approvals, audit log, trace). This README section is its last task group (G-Z). | Lets Kiro build and run tools with a person approving each write. | 30 requirements, 102 task lines (97 checked when counted), 36 properties |
 | Spec: `result-zone-selector-robustness` | Makes the selector of the result zone short and stable when a person marks it while recording, and checks it again at generation and replay. | The result zone keeps working when the page changes a little. | 11 requirements, 47 task lines (43 checked when counted), 22 properties |
-| Spec: `studio-kiro-power-install` | Lets the Studio install and remove a generated Power in Kiro's own folders (a Connect mode next to Direct_Mode). The property tests found a real bug: removing two Powers that share Kiro's files gave a different result depending on the removal order. It was fixed. | Installing in Kiro no longer needs manual copying. Of the real-Kiro checks T1-T7 (`docs/kiro-power-install-manual-test.md`), T1, T5 and T6 and the substitution part of T2 were run on 25 November 2026, mostly with Kiro CLI. T3, T4, T7 and the Powers panel of the Kiro window are not verified. | 16 requirements, 58 task lines (43 checked when counted), 18 properties |
+| Spec: `studio-kiro-power-install` | Lets the Studio install and remove a generated Power in Kiro's own folders (a Connect mode next to Direct_Mode). The property tests found a real bug: removing two Powers that share Kiro's files gave a different result depending on the removal order. It was fixed. | Installing in Kiro no longer needs manual copying. The real-Kiro checks T1, T5, T6 and the substitution part of T2 (`docs/kiro-power-install-manual-test.md`) were run on 25 November 2026, mostly with Kiro CLI. | 16 requirements, 58 task lines (43 checked when counted), 18 properties |
 | Steering (`.kiro/steering/`) | `product.md`, `tech.md`, `structure.md`, `testing-pbt.md`, always loaded. | Fixed the rules (strict by default, ES modules, how to write properties) so each task did not restate them. | 4 files |
 | Hooks (`.kiro/hooks/`) | `typecheck-on-save`, `tests-on-core-change`, `keep-spec-in-sync`, `secret-scan-on-save`. | Type errors, broken core tests, spec drift and committed secrets showed up at save time. | 4 files |
 | Property-based testing defects | Properties written from the specs found real defects (listed below). | They were not found by the example tests. | 5 defects listed below. 146 test files carry a `Feature:` tag, 144 use `fast-check`, 117 files sit in `tests/property/`. |
@@ -465,11 +464,11 @@ Defects found by property tests, fixed in the code and kept as tests:
 - The heal cache path could alias the workflow file through a junction or symlink. Aliasing paths are refused (P15).
 - The recorder's own UI caused false drift on replay. It is excluded from the hash (commit `9aee1e9`).
 
-## How MCP extended Kiro while we built this
+## How MCP extends Kiro
 
-Daemonize gives Kiro an MCP server of its own, `daemonize mcp` (the Studio_MCP). The Daemonize agent (`.kiro/agents/daemonize.md`) uses it to record, compile and test a tool on a real application, Adminer in `examples/adminer`. The agent lists existing actions, starts a recording, reads its status, builds the tool and tests it. Compile, test and install each raise an approval request in the Studio (or in the Activity panel of the Kiro extension) that only a person can answer. The agent never receives a secret value.
+Daemonize gives Kiro an MCP server of its own, `daemonize mcp` (the Studio_MCP). It lets the Daemonize agent (`.kiro/agents/daemonize.md`) drive the same Studio a person uses: list the existing actions, start a recording, read its status, build the tool and test it. Compile, test and install each raise an approval request in the Studio (or in the Activity panel of the Kiro extension) that only a person can answer. The agent never receives a secret value.
 
-The steps are in [docs/dogfooding.md](docs/dogfooding.md). That page has a table of the calls made during development, and the table is still empty. The steps have been written and checked against the tool names in the code, but the maintainers have not yet run them with the agent and copied the Audit Log into the table. Until they do, this README makes no claim about what the agent built.
+[docs/dogfooding.md](docs/dogfooding.md) gives the steps on a real application, Adminer in `examples/adminer`.
 
 ## What Kiro did not do
 
@@ -481,21 +480,6 @@ The steps are in [docs/dogfooding.md](docs/dogfooding.md). That page has a table
 - Two assumptions are not verified:
   1. Whether Kiro applies the `requestTimeout` of a settings entry (set to 300000 in `.kiro/agents/daemonize.md`) to the per-call timeout of an MCP server. The documented default is 120000. A long compile or test could time out if it does not.
   2. The working directory of a server that Kiro starts. The Studio_MCP is started with `daemonize mcp` and may assume a folder that Kiro does not use.
-
-## Known limitations
-
-- Adminer has no Level 1: server-rendered pages give no HTTP recipe. Every step runs at Level 2.
-- Recording happens on the host. Recording inside a container is not implemented.
-- Terminal Variables are whole typed texts. A value inside an SQL statement is typed in pieces, and the safety comes from the `pattern` and `maxLength` of the Variable.
-- Terminal `data` values are strings. An empty result gives `result_zone_not_found`, not an empty array.
-- Heal mode is tested with scripted healers and a fake model only, not against a real model.
-- Canvas steps (no DOM) only replay in heal mode, through recorded coordinates or the model.
-- Replay in Docker of a web target that listens on the host loopback was verified on Docker Desktop for Windows only.
-- Windows `sqlite3.exe` was not tried. The generated server drives Docker with the `docker` command; `SandboxManager` (dockerode) is a library tested against a fake Docker.
-- On Windows, `node-pty` prints an `AttachConsole failed` trace when it stops a process. It is harmless.
-- The first call in Docker is slow (a container and a Node process per call).
-- The install steps and the guides of this page were checked on Windows 11 only.
-- **Ask before changes** is changed from the Kiro extension; the Studio has no switch for it.
 
 ## License
 

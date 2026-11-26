@@ -37,7 +37,7 @@ export const AUDIT_TEXT_MAX = 200;
 
 const REDACTED = '***';
 const LOCK_STALE_MS = 10_000;
-const LOCK_WAIT_MS = 1_000;
+const LOCK_WAIT_MS = 3_000;
 const MIN_SECRET_LENGTH = 3;
 const MAX_DEPTH = 6;
 const MAX_ITEMS = 50;
@@ -234,7 +234,8 @@ const errCode = (e: unknown): string | undefined => (e as NodeJS.ErrnoException 
 
 const acquireLock = async (lockDir: string, now: () => number): Promise<boolean> => {
   const started = now();
-  for (let attempt = 0; attempt < 400; attempt += 1) {
+  // The wait is bounded by time; the count only guards against a clock that does not move
+  for (let attempt = 0; attempt < 2000; attempt += 1) {
     try {
       await mkdir(lockDir);
       return true;

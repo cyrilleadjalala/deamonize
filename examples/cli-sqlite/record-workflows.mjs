@@ -142,6 +142,11 @@ export function scriptedTerminal() {
       await sleep(40);
       input.write('\r');
       await sleep(60);
+      // "optional?" then "type?": Enter keeps the defaults (required, text)
+      for (let question = 0; question < 2; question++) {
+        input.write('\r');
+        await sleep(60);
+      }
     },
     /** `Ctrl+] e`: end the recording. */
     async end() {

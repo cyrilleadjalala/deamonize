@@ -415,9 +415,9 @@ function mount(root, info) {
     const timeoutInput = h('input', { id: timeoutId, class: 'input pg-timeout', type: 'text', inputmode: 'numeric', autocomplete: 'off', 'aria-describedby': 'pg-timeout-help pg-timeout-err', value: state.timeout, placeholder: 'default' });
     timeoutInput.addEventListener('input', () => { state.timeout = /** @type {HTMLInputElement} */ (timeoutInput).value; });
     const timeoutField = h('div', { class: 'pg-field', dataset: { field: '_timeoutMs' } },
-      h('label', { class: 'field-label', for: timeoutId }, '_timeoutMs ', chip('optional', 'optional')),
+      h('label', { class: 'field-label', for: timeoutId }, 'Time limit ', chip('optional', 'optional')),
       timeoutInput,
-      h('p', { class: 'muted small', id: 'pg-timeout-help', text: 'Timeout of the whole call, in milliseconds (1 to 600000). Reserved: not part of the payload.' }),
+      h('p', { class: 'muted small', id: 'pg-timeout-help', text: 'Longest time the whole call may take, in milliseconds (1 to 600000). Sent apart from the fields of the tool.' }),
       timeoutErr);
 
     const callBtn = h('button', { type: 'submit', class: 'btn btn-primary', id: 'pg-call', text: 'Call tool' });

@@ -80,11 +80,11 @@ async function markResult(page, live, target, kind) {
   await settle(page, live);
   await page.keyboard.press('Alt+Shift+R');
   await target.click();
-  const chosen = page.locator('[data-daemonize-action="result-kind"]');
-  await chosen.waitFor();
-  if ((await chosen.inputValue()) !== kind) await chosen.selectOption(kind);
+  const tab = page.locator(`[data-daemonize-action="result-kind-${kind}"]`);
+  await tab.waitFor();
+  if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click();
   // The page reports the choice to the recorder asynchronously
-  await page.waitForFunction(() => document.querySelector('[data-daemonize-action="result-kind"]') !== null);
+  await page.locator(`[data-daemonize-action="result-kind-${kind}"][aria-pressed="true"]`).waitFor();
   await page.waitForTimeout(150);
 }
 

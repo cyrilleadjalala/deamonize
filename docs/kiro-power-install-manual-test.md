@@ -38,7 +38,7 @@ Fill each "Result" field with: date, Kiro version (Kiro menu, About), pass or fa
 
 **Expected result.** The Powers panel lists the tool as installed. Kiro starts the server from `installed/<name>/mcp.json` and the tools are callable, with no manual step and no extra field.
 
-**Result:** date: ______ / Kiro version: ______ / pass or fail: ______ / notes (which field or version change was needed, if any): ______
+**Result:** date: 2026-11-25 / Kiro version: IDE 1.4.215, CLI 3.3.0 / pass in Kiro CLI, Powers panel of the window not checked / notes: no extra field and no version change. `kiro-cli chat` listed the Power installed by file writes, activated it and called its tool; an approval raised by the call was answered in the Studio. `kiro-cli powers install <compiled folder>` also installed a Power that could be called.
 
 ---
 
@@ -58,7 +58,7 @@ Fill each "Result" field with: date, Kiro version (Kiro menu, About), pass or fa
 
 **Expected result.** Kiro does not re-copy over a Power installed by files, or the re-copy leaves `mcp.json` unchanged and writes no secret value. Kiro replaces `${NAME}` from the process environment when it starts the server, and the file keeps the placeholder. If Kiro does not substitute placeholders, Power mode is not usable and this must be reported before any release.
 
-**Result:** date: ______ / Kiro version: ______ / pass or fail: ______ / notes (re-copy yes or no, mcp.json changed yes or no, substitution yes or no): ______
+**Result:** date: 2026-11-25 / Kiro version: IDE 1.4.215, CLI 3.3.0 / partial, substitution passes / notes: re-copy and "Check for updates" not checked. `installed/<name>/mcp.json` held `${DAEMONIZE_SECRET_PASSWORD}` and no value. With the variable set in the shell that started Kiro CLI (a test value), the sign-in tool succeeded; with it unset, the call returned `missing_secret`. An earlier call meant to be without the variable ran with another value of it, set in the environment of the machine, and ended in `result_zone_not_found`, as a wrong password does.
 
 ---
 
@@ -114,7 +114,7 @@ Fill each "Result" field with: date, Kiro version (Kiro menu, About), pass or fa
 
 **Expected result.** If the rename fails while Kiro holds the folder, Studio shows a clear message (close Kiro and try again), nothing is changed, and the removal works once Kiro is closed. If the rename works, everything is removed and Kiro does not show a broken entry after a reload.
 
-**Result:** date: ______ / Kiro version: ______ / pass or fail: ______ / notes (rename failed yes or no, message text clear yes or no): ______
+**Result:** date: 2026-11-25 / Kiro version: IDE 1.4.215, CLI 3.3.0 / pass for the refusal / notes: with the Kiro window open, "Remove" in the Studio failed with "Close Kiro and try again" and the files were unchanged. Removal after closing Kiro was not checked. `kiro-cli powers uninstall` failed once with EBUSY or EPERM and succeeded on the next try; it left the entry in `registries/user-added.json`.
 
 ---
 
@@ -132,7 +132,7 @@ Fill each "Result" field with: date, Kiro version (Kiro menu, About), pass or fa
 
 **Expected result.** The server starts and works with the files Studio copies (the allow-list). If not, the notes say which extra file Kiro needs, so the allow-list can be changed.
 
-**Result:** date: ______ / Kiro version: ______ / pass or fail: ______ / notes (extra files needed, if any): ______
+**Result:** date: 2026-11-25 / Kiro version: IDE 1.4.215, CLI 3.3.0 / pass / notes: no extra file needed. `installed/<name>/` held the allow-listed files only; `mcp.json` points to `mcp-server.js` in the compiled folder.
 
 ---
 

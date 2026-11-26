@@ -277,25 +277,25 @@ Assumptions (taken from the code, not asked):
 11. WHEN a Workflow_File without per-workflow `startUrl` or `storageState` is merged with a recording that has the same `startUrl` and `storageState`, THE Save_Command SHALL write a file whose old workflows are byte-identical to their serialized form before the merge.
 12. FOR ALL pairs of sets that pass criterion 3, THE Workflow_Merger SHALL return a set in which every unreplaced base workflow resolves to the same Start_Page and the same login (`workflow.startUrl ?? set.startUrl`, `workflow.storageState ?? set.storageState`, `null` meaning no login) as before the merge (invariant).
 
-### Requirement 12: Refuse two applications in one file
+### Requirement 12: Keep two applications apart
 
-**User Story:** As a Studio user, I want a clear message when I try to record another application in this folder, so that I do not mix two applications in one file.
+**User Story:** As a Studio user, I want to record another application in the same folder, so that I do not need a new folder for each site, while two applications never share a file.
 
 #### Acceptance Criteria
 
-1. IF `POST /api/record/start` receives a valid `url` whose Origin differs from the Origin of the set `startUrl` of a Workflow_File that holds at least one workflow, THEN THE Studio_Server SHALL answer 409 with `{ error, field: 'url' }`, SHALL start no recording, and SHALL leave the Workflow_File unchanged. The Origin comparison SHALL use `new URL(url).origin` on both sides, so the default port of a scheme (443 for https, 80 for http) equals the same address written without a port.
-2. THE `error` text of criterion 1 SHALL be in Plain_Language, SHALL name the Origin already held by the file, SHALL say that another application needs another folder, and SHALL contain no file path and no secret value.
+1. WHEN `POST /api/record/start` receives a valid `url`, THE Studio_Server SHALL record into the Workflow_File of the Origin of `url`: the file of the folder that already holds that Origin, else the Studio's own Workflow_File while it holds no workflow of another Origin, else a new file `daemonize.apps/<name>.workflows.json` next to it. The Origin comparison SHALL use `new URL(url).origin` on both sides, so the default port of a scheme equals the same address written without a port.
+2. THE Studio_Server SHALL give each of those files its own thumbnails, output folder and application name, SHALL list them on `GET /api/apps` without any file path, and SHALL change the one it shows on `POST /api/apps/select`, refusing with 409 while a recording or a compile runs.
 3. WHEN the `url` has the same Origin as the set `startUrl` of the Workflow_File, THE Studio_Server SHALL accept the request exactly as before this change, including a different path, query or fragment on the same Origin.
 4. WHEN the Workflow_File does not exist, holds no workflow, or has a set `startUrl` that is absent or not a valid URL, THE Studio_Server SHALL accept any valid `url` as before this change.
-5. WHEN the Workflow_File holds workflows whose own `startUrl` Origins differ from each other (Requirement 10), THE Studio_Server SHALL compare the `url` only with the Origin of the set `startUrl`, and SHALL not refuse or modify the existing file.
-6. WHEN the user types or pastes an address on the new action page and its Origin differs from the `startUrl` Origin reported by `GET /api/overview` for a file that holds at least one workflow, THE Studio_UI SHALL show the message of criterion 2 next to the address field within 300 ms of the last keystroke and SHALL disable the button that starts the recording.
-7. WHEN the address becomes empty, invalid, or has the same Origin as the file, THE Studio_UI SHALL remove the message and SHALL enable the start button, unless another existing validation disables it.
-8. WHEN the message is shown or removed, THE Studio_UI SHALL expose it in a live region with `role="alert"` and SHALL link it to the address field through `aria-describedby`, so that a screen reader announces it.
-9. WHEN `daemonize record <url>` is started with a `url` whose Origin differs from the Origin of the set `startUrl` of an existing Workflow_File that holds at least one workflow, THE Save_Command preflight SHALL fail before any browser opens, SHALL print the message of criterion 2, SHALL exit with a non-zero code, and SHALL leave the Workflow_File unchanged.
+5. WHEN a recording of a new application saves nothing, THE Studio_Server SHALL show the Studio's own Workflow_File again.
+6. WHEN the user types or pastes an address on the new action page and its Origin differs from the `startUrl` Origin reported by `GET /api/overview` for a file that holds at least one workflow, THE Studio_UI SHALL show, within 300 ms of the last keystroke, a note saying that the address belongs to another application whose actions are kept apart, and SHALL keep the start button enabled.
+7. WHEN the address becomes empty, invalid, or has the same Origin as the file, THE Studio_UI SHALL remove the note.
+8. WHEN the note is shown, THE Studio_UI SHALL expose it in a live region with `role="status"` and SHALL link it to the address field through `aria-describedby`.
+9. WHEN `daemonize record <url>` is started with a `url` whose Origin differs from the Origin of the set `startUrl` of an existing Workflow_File that holds at least one workflow, THE Save_Command preflight SHALL fail before any browser opens, SHALL print a message that names the Origin held by the file, SHALL exit with a non-zero code, and SHALL leave the Workflow_File unchanged.
 10. WHEN `daemonize record <url>` is started with the same Origin, with no Workflow_File, or with a Workflow_File that holds no workflow, THE Save_Command preflight SHALL proceed as before this change, and the other CLI commands, flags and default output SHALL stay unchanged.
-11. IF the Workflow_File exists and cannot be read or parsed during the check of criterion 1, THEN THE Studio_Server SHALL answer 409 with `{ error, field: 'url' }`, where `error` is the standard "workflow file is unreadable" message from `messages/common.ts`, and SHALL start no recording.
+11. IF the Workflow_File chosen by criterion 1 exists and cannot be read or parsed, THEN THE Studio_Server SHALL answer 409 with `{ error, field: 'url' }`, where `error` is the standard "workflow file is unreadable" message from `messages/common.ts`, and SHALL start no recording.
 12. IF the Workflow_File cannot be read or parsed during the check of criterion 9, THEN THE Save_Command preflight SHALL fail before any browser opens with the same message and a non-zero exit code.
-13. WHILE the Studio runs in sample mode, THE Studio_Server SHALL apply the same check to `POST /api/record/start` and SHALL return the same 409 answer, since the check writes nothing.
+13. WHILE the Studio runs in sample mode, THE Studio_Server SHALL answer `POST /api/record/start` with the sample-mode refusal and SHALL choose and write nothing.
 
 ### Requirement 13: Rename and describe a workflow from the Studio
 

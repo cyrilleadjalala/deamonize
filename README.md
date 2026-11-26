@@ -158,7 +158,7 @@ daemonize          # no command: the same as `daemonize studio --open`; Ctrl+C s
 ```
 
 1. **Start.** `daemonize` opens the Studio in your browser. With no workflow file yet, the first screen is a welcome screen. Nothing is created on disk until you record.
-2. **New action.** Press **+ New action**, give the action a name and the web address where the task starts. Tick **Reuse my signed-in session** to keep your sign-in between recordings.
+2. **New action.** Press **+ New action**, give the action a name and the web address where the task starts. Tick **Reuse my signed-in session** to keep your sign-in between recordings. One folder can hold several sites: an address on another site starts a separate tool (kept in `daemonize.apps/`), and the Overview shows one button per application to switch.
 3. **Record.** A browser window opens on that address. Do the task once, then press **Finish and save** in the page panel or in the Studio. Closing the window early keeps a recovery file.
 4. **Build.** The recording is turned into a tool at once. The Studio shows the progress and a **Recompile** button on the Overview.
 5. **Credentials.** Open **Credentials** and type each password, authenticator key (paste the key or the full `otpauth://` text) or access code once. Values are write-only: no screen or route shows them again.
@@ -181,8 +181,8 @@ node dist/cli/index.js studio daemonize-out --open           # your workflows, r
 Options: `--workflows`, `--graph`, `--port`, `--host`, `--allow-remote`, `--open`, `--sample`. Open the printed address; it carries the token.
 
 Static demo with no server: `npm run build && npm run studio:build` writes `dist-demo/` (git-ignored). The playground there is a simulation and says so.
-`.github/workflows/studio-demo.yml` publishes it to GitHub Pages on a push to `main`, but only after you enable Pages once
-(Settings > Pages > Source: GitHub Actions). Until then there is no public URL.
+`.github/workflows/studio-demo.yml` publishes it to GitHub Pages on a push to `main`; Pages must be enabled once in the repository
+(Settings > Pages > Source: GitHub Actions).
 
 Live demo: [https://cyrilleadjalala.github.io/deamonize/](https://cyrilleadjalala.github.io/deamonize/) (sample data and a simulated playground: no real application is driven).
 
@@ -234,7 +234,7 @@ secret-leak and redaction properties 11 and 12 the other way round from the test
 
 ## Built with Kiro
 
-The [`.kiro/`](.kiro) folder is part of the repository. The table lists each Kiro feature the project used. Every number in the last column was counted in the repository on 21 November 2026 and can be checked with the command given under the table.
+The [`.kiro/`](.kiro) folder is part of the repository. The table lists each Kiro feature the project used. Every number in the last column was counted in the repository on 25 November 2026 and can be checked with the command given under the table.
 
 | Kiro feature | What we did | Why it mattered | Numbers |
 | --- | --- | --- | --- |
@@ -247,17 +247,17 @@ The [`.kiro/`](.kiro) folder is part of the repository. The table lists each Kir
 | Spec: `user-journey-improvements` | Plain-language screens, first-action help, activity views. | Reduced the steps a new user needs. | 24 requirements, 118 task lines (118 checked), 33 properties |
 | Spec: `kiro-native-agent-and-firewall` | The Builder_Agent, the Builder_Skill, the Studio_MCP, the Daemonize_Power, and the firewall of generated servers (approvals, audit log, trace). This README section is its last task group (G-Z). | Lets Kiro build and run tools with a person approving each write. | 30 requirements, 102 task lines (97 checked when counted), 36 properties |
 | Spec: `result-zone-selector-robustness` | Makes the selector of the result zone short and stable when a person marks it while recording, and checks it again at generation and replay. | The result zone keeps working when the page changes a little. | 11 requirements, 47 task lines (43 checked when counted), 22 properties |
-| Spec: `studio-kiro-power-install` | Lets the Studio install and remove a generated Power in Kiro's own folders (a Connect mode next to Direct_Mode). The property tests found a real bug: removing two Powers that share Kiro's files gave a different result depending on the removal order. It was fixed. | Installing in Kiro no longer needs manual copying. The real-Kiro checks T1-T7 (`docs/kiro-power-install-manual-test.md`) are not done yet, so behavior inside a running Kiro is not verified. | 16 requirements, 58 task lines (43 checked when counted), 18 properties |
+| Spec: `studio-kiro-power-install` | Lets the Studio install and remove a generated Power in Kiro's own folders (a Connect mode next to Direct_Mode). The property tests found a real bug: removing two Powers that share Kiro's files gave a different result depending on the removal order. It was fixed. | Installing in Kiro no longer needs manual copying. Of the real-Kiro checks T1-T7 (`docs/kiro-power-install-manual-test.md`), T1, T5 and T6 and the substitution part of T2 were run on 25 November 2026, mostly with Kiro CLI. T3, T4, T7 and the Powers panel of the Kiro window are not verified. | 16 requirements, 58 task lines (43 checked when counted), 18 properties |
 | Steering (`.kiro/steering/`) | `product.md`, `tech.md`, `structure.md`, `testing-pbt.md`, always loaded. | Fixed the rules (strict by default, ES modules, how to write properties) so each task did not restate them. | 4 files |
 | Hooks (`.kiro/hooks/`) | `typecheck-on-save`, `tests-on-core-change`, `keep-spec-in-sync`, `secret-scan-on-save`. | Type errors, broken core tests, spec drift and committed secrets showed up at save time. | 4 files |
-| Property-based testing defects | Properties written from the specs found real defects (listed below). | They were not found by the example tests. | 5 defects listed below. 130 test files carry a `Feature:` tag, 127 use `fast-check`, 102 files sit in `tests/property/`. |
+| Property-based testing defects | Properties written from the specs found real defects (listed below). | They were not found by the example tests. | 5 defects listed below. 146 test files carry a `Feature:` tag, 144 use `fast-check`, 117 files sit in `tests/property/`. |
 | Parallel sub-agents (spec-task-execution) | The `kiro-native-agent-and-firewall` design splits the work into one serial seam group and fifteen groups that run in parallel, each owning disjoint files. A conductor dispatches one sub-agent per group, and G-Z runs last. | Disjoint file ownership let groups run at the same time without edit conflicts. | 1 plan, 16 groups (`design.md`, the work-split section). Each group's task lines are in `tasks.md`. |
 | Builder_Agent (`.kiro/agents/daemonize.md`) | A custom Kiro agent that builds a tool by calling the Studio_MCP. It cannot write files or run commands. Reads and recording are allowed. Compile, test and install ask first. | A person can say what they want and approve the risky steps. | 1 agent file, 7 tools allowed, 6 tools ask, shell and file writes denied |
 | Builder_Skill (`.kiro/skills/daemonize-builder/SKILL.md`) | A skill with the journey the agent follows and the secret rules. | The agent loads the guide only when the task needs it. | 1 file |
 | Studio_MCP (`daemonize mcp`, `src/studio/mcp/`) | An MCP server over the Studio: list, record, compile, test and install actions. It is Daemonize's own use of Kiro's MCP feature. | The agent drives the same Studio a person uses, so the approvals are the same. | 13 tools, 6 source files |
 | Daemonize_Power (`power/`) | A Kiro Power: `POWER.md`, `mcp.json`, the agent, the skill and a steering file. | One install gives Kiro the server, the agent and the rules. | 6 files |
 
-Commands used: spec folders `Get-ChildItem .kiro/specs -Directory`; requirements `Select-String -Pattern '^### Requirement \d+'` on `requirements.md`; task lines `Select-String -Pattern '^\s*- \[[ x~-]\]'` on `tasks.md` (sub-tasks included), checked lines `'^\s*- \[x\]'`; properties are the distinct `Property N` numbers in `design.md`; bugfix defects are the `1.N` items of "Current Behavior" in `bugfix.md`; test files `Get-ChildItem tests -Recurse -Filter *.test.ts` (347 files, of which 143 unit, 102 property, 66 integration and 36 extension); Studio_MCP tool names in `src/studio/mcp/tool-names.ts`; the repository has 108 commits (`git rev-list --count HEAD`), 14 of them start with `fix`. The task counts of `kiro-native-agent-and-firewall` change while it is being built.
+Commands used: spec folders `Get-ChildItem .kiro/specs -Directory`; requirements `Select-String -Pattern '^### Requirement \d+'` on `requirements.md`; task lines `Select-String -Pattern '^\s*- \[[ x~-]\]'` on `tasks.md` (sub-tasks included), checked lines `'^\s*- \[x\]'`; properties are the distinct `Property N` numbers in `design.md`; bugfix defects are the `1.N` items of "Current Behavior" in `bugfix.md`; test files `Get-ChildItem tests -Recurse -Filter *.test.ts` (382 files, of which 159 unit, 117 property, 70 integration and 36 extension); Studio_MCP tool names in `src/studio/mcp/tool-names.ts`; the repository has 139 commits (`git rev-list --count HEAD`), 14 of them start with `fix`. The task counts of `kiro-native-agent-and-firewall` change while it is being built.
 
 Defects found by property tests, fixed in the code and kept as tests:
 - Graph merge was not commutative when one graph already held duplicate edges (first checkpoint).
@@ -274,7 +274,7 @@ The steps are in [docs/dogfooding.md](docs/dogfooding.md). That page has a table
 
 ## What Kiro did not do
 
-- The code of Daemonize, its tests and its documentation were written and fixed by hand, with Kiro's help in the editor and through spec tasks. The 14 commits that start with `fix` are repairs made after the first version of a feature.
+- The commits that start with `fix` are repairs made after the first version of a feature.
 - The Adminer workflows in `examples/adminer/daemonize.workflows.json` come from `examples/adminer/record-workflows.mjs`, a script that drives the recorder. The Daemonize agent did not record them.
 - Docker for the Adminer stack, and every approval and every typed password, are done by a person.
 - Agent output was sometimes wrong and was corrected or discarded by hand. No log of these cases was kept, so there is no count and no list, and we do not claim one.

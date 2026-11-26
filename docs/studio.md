@@ -30,6 +30,7 @@ the server's CSP is `default-src 'self'`.
 
 Workflow view details:
 - A note under the header lists the steps that write (`write` or `delete`): "The only write is the login form: step N, ..." for a login-only workflow, or "Writes data in N steps:" with "Step N: label (write)" for the others. Read-only workflows show no note. Step numbers start at 1.
+- Signing in is not a write: the first step that writes does not count when a user name and one password were typed before it and it is a button named like a sign-in ("Sign in", "Log in", "Se connecter", "Connexion") or Enter in the password field. A search behind a login is then `read` and runs without asking. A change of password, a registration or a button with another name stays a write. Actions built before need a new build.
 - The playground confirmation dialog for a write or delete tool lists the same steps (numbers and labels only, no argument or secret value). Without that data it keeps the generic sentence.
 - Variable names (`{{name}}` chips of the Variables table) stay on one line; the table scrolls sideways when the column is narrow.
 - Secrets show names with a `configured` or `missing` chip; names recorded in HTTP recipes but not read by the compiled server sit in a collapsed list.
@@ -56,7 +57,9 @@ All are guarded like the playground routes (token or cookie, `x-studio-request`,
 | Route | Method | Body | Answer |
 | --- | --- | --- | --- |
 | `/api/overview` | GET | | The existing fields plus `workflowFileExists`, `outputCompiled`, `recordingActive` |
-| `/api/record/start` | POST | `{ name, url, reuseSession? }` | 202 `{ state }`, 400 with `field`, 409 when busy, when the workflow file is unreadable, in sample mode, or when `url` has another origin than the actions already in the file (`field: "url"`, see "One application per file") |
+| `/api/record/start` | POST | `{ name, url, reuseSession? }` | 202 `{ state }`, 400 with `field`, 409 when busy (a recording or a build runs), when the workflow file is unreadable, or in sample mode. The recording goes to the file of the site of `url` (see "Several applications") |
+| `/api/apps` | GET | | `{ apps: [{ id, origin?, name, workflows, active }] }`, the applications of the folder; empty in sample mode. No file path |
+| `/api/apps/select` | POST | `{ id }` | 200 `{ apps }`; 404 for an unknown id, 409 while a recording or a build runs |
 | `/api/record/status` | GET | | `{ state, steps, labels, error?, recoveryFile?, sessionNote?, intent?, kiro? }`; step labels only, never typed values. After "Save and add to Kiro", `kiro` is `{ added, message, scope?, missingSecrets?, requiredSecrets? }`: `scope` (`global` or `project`) only when the tool was added, and the two lists hold credential names (never values) |
 | `/api/record/stop` | POST | `{}` | 202, or 409 when nothing is recording |
 | `/api/sessions` | GET | `?key=<origin>` optional | `{ applicationKey, available }` or a list; no cookie, path or content |
@@ -82,8 +85,8 @@ One recording at a time. States: `idle`, `recording`, `saving`, `compiling`, `do
 ### Editing an action
 In the Workflows view each action has three buttons: **Rename and describe**, **Edit inputs** and **Delete this action**. They are hidden in sample mode and in the static demo. The forms are prefilled and send only what changed; errors appear beside the control (`role=alert`) and keep what was typed. In **Edit inputs**, an input has a **Type** (Text, Number, True or false), an **Optional** box and, when optional, **If left empty** (Skip this field, Use the recorded value). **Delete this action** opens a dialog that starts on **Cancel**, traps focus and closes with Escape; **Delete** is sent once. When tools were already built, a successful change starts a rebuild and the screen says so. A start page line shows the path only when it differs from the file's start page.
 
-### One application per file
-A workflow file holds actions for one application (one origin: scheme, host and port). Starting a recording for another origin than the one already in the file is refused with 409 and a plain message ("This folder already holds actions for <origin>. Another application needs another folder."), and nothing is written. Re-recording the only action of a file on another origin is refused too. A recording of a new file is not affected.
+### Several applications
+A workflow file holds actions for one application (one origin: scheme, host and port), and one folder can hold several applications. The first one uses the workflow file of the Studio. Each other one gets `daemonize.apps/<name>.workflows.json` next to it, with its own screenshots, output folder, credentials, saved session and Kiro entry. Starting a recording chooses the file from the address: the file that already holds that origin, else the Studio's file while it is free, else a new one. When the folder holds several applications, the Overview shows one button per application; every other view shows the chosen one. The Studio starts on its own workflow file. On the command line a file still takes one origin only: give another site its own file with `-o`.
 
 ### Advanced options (compile)
 The recompile screen has an **Advanced options** group, for web actions only:
@@ -93,7 +96,7 @@ Both are off by default, and the choice stays for the next compiles until the St
 
 ### Credentials and saved sessions
 
-- **Vault.** Credential values are encrypted with AES-256-GCM in `secrets.vault.json` in the data folder. The key is kept by the operating system (Windows DPAPI, macOS Keychain, Linux `secret-tool`). Without that protection the Studio answers 503 and stores nothing, never plain text. Values are write-only, are removed from every response, and reach only the playground's child server as `DAEMONIZE_SECRET_<NAME>` (a stored value wins over the Studio environment and `mcp.json`).
+- **Vault.** Credential values are encrypted with AES-256-GCM in `secrets.vault.json` in the data folder. The key is kept by the operating system (Windows DPAPI, macOS Keychain, Linux `secret-tool`). Without that protection the Studio answers 503 and stores nothing, never plain text. Values are write-only, are removed from every response, and reach only the playground's child server as `DAEMONIZE_SECRET_<NAME>`. A non-empty `DAEMONIZE_SECRET_<NAME>` of the environment wins over the stored value; a `${...}` placeholder does not.
 - **Sessions.** One browser storage file per site, named from a hash of the site address, in the data folder (`<hash>.storage-state.json`). It is never written into the workflow file, the output folder or the repository. **Forget session** deletes it.
 - **Data folder.** `DAEMONIZE_DATA_DIR` (absolute) overrides the per-user default. It is refused inside the working directory, a git repository or the output folder.
 

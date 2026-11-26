@@ -3,7 +3,7 @@ import { h } from '../dom.js';
 import { api, ApiError } from '../api.js';
 import { announce } from '../components.js';
 import { COPY } from '../copy.js';
-import { foreignOriginText } from '../copy-record.js';
+import { otherOriginText } from '../copy-record.js';
 import { applicationKey, validateName, validateUrl } from '../validate.js';
 
 /**
@@ -116,7 +116,7 @@ function buildForm(onCancel) {
   urlInput.addEventListener('input', updateHint);
   let pending = false;
 
-  // Another application than the one this folder holds: the message shows 300 ms after the last keystroke and the start button waits
+  // Another application than the one shown: a note says so 300 ms after the last keystroke. The recording is allowed
   const ORIGIN_MS = 300;
   const URL_DESCRIBED_BY = 'action-url-help action-url-error';
   /** @type {string | undefined} */
@@ -136,20 +136,19 @@ function buildForm(onCancel) {
   };
   const checkOrigin = () => {
     const wanted = originOf(urlInput.value);
-    const foreign = heldOrigin !== undefined && wanted !== undefined && wanted !== heldOrigin;
-    if (foreign && heldOrigin !== undefined) {
+    const other = heldOrigin !== undefined && wanted !== undefined && wanted !== heldOrigin;
+    if (other && heldOrigin !== undefined) {
       if (originNote === null) {
-        originNote = h('p', { class: 'error-text action-url-origin', id: 'action-url-origin', role: 'alert' });
+        originNote = h('p', { class: 'muted small action-url-origin', id: 'action-url-origin', role: 'status' });
         urlError.after(originNote);
       }
-      originNote.textContent = foreignOriginText(heldOrigin);
+      originNote.textContent = otherOriginText(heldOrigin);
       urlInput.setAttribute('aria-describedby', `${URL_DESCRIBED_BY} action-url-origin`);
     } else if (originNote !== null) {
       originNote.remove();
       originNote = null;
       urlInput.setAttribute('aria-describedby', URL_DESCRIBED_BY);
     }
-    submit.disabled = pending || originNote !== null;
   };
   urlInput.addEventListener('input', () => {
     window.clearTimeout(originTimer);
@@ -166,7 +165,7 @@ function buildForm(onCancel) {
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    if (pending || originNote !== null) return;
+    if (pending) return;
     unmark();
     const name = validateName(nameInput.value);
     const url = validateUrl(urlInput.value);

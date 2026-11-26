@@ -190,6 +190,11 @@ export const api = {
   /** Same as `overview` but read again from the server. */
   overviewFresh: async () => normalizeOverview(await getFresh('/api/overview')),
   workflowsFresh: () => getFresh('/api/workflows'),
+  // ----- the applications of this folder -------------------------------------------------------------------------
+  /** `{ apps: [{ id, origin, name, workflows, active }] }` */
+  apps: () => getFresh('/api/apps'),
+  /** @param {string} id */
+  appSelect: (id) => postJson('/api/apps/select', { id }),
   /** @param {object} body see POST /api/workflows/update */
   workflowUpdate: (body) => postJson('/api/workflows/update', body),
   /** @param {string} id */

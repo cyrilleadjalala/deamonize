@@ -32,6 +32,8 @@ export function createApplicationLocator(deps: {
   baseOutDir: string;
   apps: AppNames;
   loadSet: () => Promise<{ set: WorkflowSet | undefined }>;
+  /** The name of the active application when it is not the one of the base file: it never uses the base output folder. */
+  otherApp?: () => string | undefined;
 }): ApplicationLocator {
   const sibling = (slug: string): string => join(dirname(deps.baseOutDir), slug);
   const keyOf = (source: AppSource): { applicationKey?: string } => ('origin' in source ? { applicationKey: source.origin } : {});
@@ -45,7 +47,8 @@ export function createApplicationLocator(deps: {
   return {
     async current() {
       const { set } = await deps.loadSet();
-      if (set === undefined) return legacy();
+      const other = deps.otherApp?.();
+      if (set === undefined) return other === undefined ? legacy() : { slug: other, outDir: sibling(other), legacy: false };
       const source = sourceOfSet(set);
       let slug: string;
       try {
@@ -55,7 +58,7 @@ export function createApplicationLocator(deps: {
         slug = deriveSlug(source);
       }
       if (await isCompiled(sibling(slug))) return { ...keyOf(source), slug, outDir: sibling(slug), legacy: false };
-      if (await isCompiled(deps.baseOutDir)) return { ...keyOf(source), ...(await legacy()) };
+      if (other === undefined && (await isCompiled(deps.baseOutDir))) return { ...keyOf(source), ...(await legacy()) };
       return { ...keyOf(source), slug, outDir: sibling(slug), legacy: false };
     },
 

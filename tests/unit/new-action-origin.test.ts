@@ -9,9 +9,9 @@ vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 const ui = resolve(import.meta.dirname, '../../src/studio/ui');
 const ORIGIN = 'http://ui.test';
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml' };
-const EXPECTED = 'This folder already holds actions for https://shop.test. Another application needs another folder.';
+const EXPECTED = 'This is another application than https://shop.test. Its actions are kept apart, with their own tool and their own Kiro entry.';
 
-describe('new action form: another application (Requirements 12.6, 12.7, 12.8)', () => {
+describe('new action form: another application (Requirements 12.6, 12.8)', () => {
   let browser: Browser;
   let page: Page;
   let overview: unknown;
@@ -60,15 +60,15 @@ describe('new action form: another application (Requirements 12.6, 12.7, 12.8)',
     await page.fill('#action-url', value);
   };
 
-  it('shows the message within 300 ms of the last keystroke, disables the button, and links it to the field', async () => {
+  it('shows the note within 300 ms of the last keystroke, keeps the button enabled, and links it to the field', async () => {
     await open();
     await type('https://other.test/start');
     await page.waitForSelector('#action-url-origin', { timeout: 600 });
     const note = page.locator('#action-url-origin');
-    expect(await note.getAttribute('role')).toBe('alert');
+    expect(await note.getAttribute('role')).toBe('status');
     expect((await note.textContent())?.trim()).toBe(EXPECTED);
     expect(await page.getAttribute('#action-url', 'aria-describedby')).toContain('action-url-origin');
-    expect(await page.isDisabled('#start-recording')).toBe(true);
+    expect(await page.isDisabled('#start-recording')).toBe(false);
   });
 
   it('does not show it before the quiet period of 300 ms', async () => {
@@ -77,7 +77,7 @@ describe('new action form: another application (Requirements 12.6, 12.7, 12.8)',
     expect(await page.locator('#action-url-origin').count()).toBe(0);
   });
 
-  it('removes the message and enables the button for the same origin, an empty or an invalid address', async () => {
+  it('removes the note for the same origin, an empty or an invalid address', async () => {
     await open();
     await type('https://other.test/');
     await page.waitForSelector('#action-url-origin');
@@ -105,13 +105,12 @@ describe('new action form: another application (Requirements 12.6, 12.7, 12.8)',
     }
   });
 
-  it('sends no request while the message is shown', async () => {
+  it('starts the recording of the other application while the note is shown', async () => {
     await open();
     await page.fill('#action-name', 'Find order');
     await type('https://other.test/');
     await page.waitForSelector('#action-url-origin');
     await page.locator('#new-action-form').evaluate((f) => (f as HTMLFormElement).requestSubmit());
-    await page.waitForTimeout(200);
-    expect(starts).toEqual([]);
+    await expect.poll(() => starts).toEqual([{ name: 'Find order', url: 'https://other.test/', reuseSession: false }]);
   });
 });

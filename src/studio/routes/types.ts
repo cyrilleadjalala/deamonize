@@ -3,6 +3,7 @@ import type { WorkflowSet } from '../../types.js';
 import type { StudioOutputs } from '../model.js';
 import type { PlaygroundSession } from '../playground.js';
 import type { ActiveApplication, StudioServices } from '../contracts.js';
+import type { AppEntry } from '../app-files.js';
 
 export type RouteMethod = 'GET' | 'POST';
 
@@ -29,10 +30,21 @@ export interface RouteDef {
   /** When true the POST handler answers 409 in sample mode before running. Default true for POST. */
   writes?: boolean;
 }
+/** The applications of this folder. Switching is refused while a recording or a build runs. */
+export interface Applications {
+  list(): Promise<AppEntry[]>;
+  select(id: string): Promise<'ok' | 'unknown' | 'busy'>;
+  /** Show the application at `url`, making a place for it when it is a new one. Held until `release`. */
+  selectFor(url: string): Promise<'ok' | 'busy'>;
+  /** The recording of the selected application started, or was refused. */
+  release(): void;
+}
 export interface RouteContext {
   services: StudioServices;
   playground: PlaygroundSession | undefined;
+  /** The Workflow_File of the application the Studio shows. */
   workflowFile: string;
+  applications: Applications;
   /** The base output folder (the Studio's configured one). The active application's folder comes from ctiveApplication(). */
   outDir: string;
   sample: boolean;

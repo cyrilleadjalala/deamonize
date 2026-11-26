@@ -38,8 +38,10 @@ import { createSecretVault } from './secret-vault.js';
 import { createSessionStore } from './session-store.js';
 
 export interface ServiceInfo {
-  /** Absolute paths. */
+  /** Absolute paths. The workflow file is the one of the active application: it is read each time it is used. */
   workflowFile: string;
+  /** The name of the active application when it is not the one of the base file. */
+  otherApp?: () => string | undefined;
   outDir: string;
   cwd: string;
   sample: boolean;
@@ -66,14 +68,16 @@ export function createServices(overrides: Partial<StudioServices> | undefined, i
     (info.sample
       ? new InertCompileRunner()
       : createCompileRunner({
-        workflowFile: info.workflowFile,
+        get workflowFile() {
+          return info.workflowFile;
+        },
         target: () => locator.prepareCompile(),
         playground: info.playground,
         scrub,
         paths: [info.cwd, homedir(), tmpdir(), ...(appData.dir === undefined ? [] : [appData.dir])],
       }));
   const home = info.home ?? homedir();
-  const locator = overrides?.locator ?? (info.sample ? new InertApplicationLocator(info.outDir) : createApplicationLocator({ baseOutDir: info.outDir, apps: createAppNames({ appData }), loadSet: info.loadSet }));
+  const locator = overrides?.locator ?? (info.sample ? new InertApplicationLocator(info.outDir) : createApplicationLocator({ baseOutDir: info.outDir, apps: createAppNames({ appData }), loadSet: info.loadSet, otherApp: info.otherApp }));
   /** Compiled name and risk of each tool, for "Ask before changes" (the one risk function is `toolRiskOf`). Never throws. */
   const toolRisks = async (): Promise<Array<{ toolName: string; risk: 'read' | 'write' | 'delete' }>> => {
     try {
@@ -106,7 +110,16 @@ export function createServices(overrides: Partial<StudioServices> | undefined, i
         ...approvalDeps,
       }));
   const recording =
-    overrides?.recording ?? (info.sample ? new InertRecordingManager() : createRecordingManager({ workflowFile: info.workflowFile, workspacePath: info.cwd, sessions, compiler, scrub, power }));
+    overrides?.recording ?? (info.sample ? new InertRecordingManager() : createRecordingManager({
+      get workflowFile() {
+        return info.workflowFile;
+      },
+      workspacePath: info.cwd,
+      sessions,
+      compiler,
+      scrub,
+      power,
+    }));
   const approvals = overrides?.approvals ?? (info.sample ? new InertApprovalsService(true) : createApprovalsService({ appData }));
   const activity = overrides?.activity ?? (info.sample ? new InertActivityService(true) : createActivityService({ appData }));
   const browser = overrides?.browser ?? (info.sample ? new InertBrowserCheck() : createBrowserCheck({ env: info.env }));

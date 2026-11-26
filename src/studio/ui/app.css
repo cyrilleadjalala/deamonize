@@ -511,13 +511,50 @@ h2.view-title {
 }
 
 .btn[aria-pressed="true"] {
-  background: var(--surface-pressed);
-  border-color: var(--purple);
-  box-shadow: inset 0 -2px 0 var(--purple);
+  background: var(--purple-fill);
+  border-color: var(--purple-fill);
+  color: #fff;
+}
+
+.btn[aria-pressed="false"] {
+  border-color: var(--line-strong);
+  color: var(--muted);
 }
 
 .btn[aria-pressed="true"]:hover {
+  background: var(--purple-fill);
+  border-color: var(--purple);
+  color: #fff;
+}
+
+.btn[aria-pressed="false"]:hover {
+  background: var(--surface-hover);
+  border-color: var(--purple);
   color: var(--text);
+}
+
+/* The applications of the folder: the row of buttons wraps on a narrow screen */
+.app-switch .toolbar-group {
+  flex-wrap: wrap;
+}
+
+/* Choices of the Connect block: framed like the cards, not like the browser default */
+.connect-card fieldset {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 8px 14px 10px;
+  margin: 0 0 12px;
+}
+
+.connect-card legend {
+  padding: 0 6px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.connect-card .connect-choice {
+  display: inline-block;
+  margin-right: 18px;
 }
 
 .btn-small {

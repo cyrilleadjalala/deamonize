@@ -5,6 +5,7 @@ import { chip, levelBadge, pill, emptyState } from '../components.js';
 import { levelInfo } from '../levels.js';
 import { href } from '../router.js';
 import { COPY } from '../copy.js';
+import { COPY_RECORD } from '../copy-record.js';
 import { welcomePanel } from './welcome.js';
 import { newActionSection } from './new-action.js';
 import { recompileControl } from './recompile.js';
@@ -106,7 +107,7 @@ function targetCard(target, workflows, index) {
 }
 
 /** @param {any} pbt @param {any[]} targets */
-function healthStrip(pbt, targets) {
+function healthStrip(pbt, targets, sample = false) {
   const result = pbt?.result;
   const status = result === undefined ? 'notrun' : result.status === 'passed' ? 'pass' : 'fail';
   const pbtText =
@@ -128,7 +129,9 @@ function healthStrip(pbt, targets) {
       'health-pbt',
       'Property tests',
       h('p', { class: 'tile-value' }, pill(status, status === 'pass' ? 'Passing' : status === 'fail' ? 'Failing' : 'Not run')),
-      h('p', { class: 'muted' }, pbtText, ' ', h('a', { href: href('tests'), text: 'Details' }))
+      h('p', { class: 'muted' }, pbtText, ' ', h('a', { href: href('tests'), text: 'Details' })),
+      // The sample data holds one failure on purpose: say so, or the demo looks broken
+      sample && status === 'fail' ? h('p', { class: 'muted small', text: 'The sample includes one failing property, so you can read its counterexample.' }) : null
     ),
     tile(
       'health-drift',
@@ -153,6 +156,33 @@ function healthStrip(pbt, targets) {
   );
 }
 
+/**
+ * One button per application of this folder; the pressed one is shown. Choosing another reloads the page, so that
+ * every view reads the new application.
+ * @param {Array<{ id: string, name: string, workflows: number, active: boolean }>} apps
+ */
+function appSwitch(apps) {
+  const error = h('p', { class: 'error-text', role: 'alert' });
+  const choose = async (app) => {
+    if (app.active) return;
+    try {
+      const { status, body } = await api.appSelect(app.id);
+      if (status === 200) {
+        window.location.reload();
+        return;
+      }
+      error.textContent = typeof body?.error === 'string' ? body.error : COPY_RECORD.appSwitchFailed;
+    } catch {
+      error.textContent = COPY_RECORD.appSwitchFailed;
+    }
+  };
+  return h('div', { class: 'app-switch run-bar', role: 'group', 'aria-label': COPY_RECORD.appSwitchLabel },
+    h('span', { class: 'field-label inline', text: COPY_RECORD.appSwitchLabel }),
+    h('div', { class: 'toolbar-group' }, ...apps.map((app) =>
+      h('button', { type: 'button', class: 'btn btn-small', 'aria-pressed': String(app.active), dataset: { app: app.id }, text: `${app.name} (${app.workflows})`, onclick: () => choose(app) }))),
+    error);
+}
+
 /** @returns {Promise<HTMLElement>} */
 export async function renderOverview() {
   const [overview, wf, pbt] = await Promise.all([api.overview(), api.workflows(), api.pbt().catch(() => null)]);
@@ -164,6 +194,8 @@ export async function renderOverview() {
   if (live && overview.recordingActive === true) {
     root.appendChild(h('p', { class: 'notice', role: 'note', id: 'recording-active' }, `${COPY.recordingInProgress} `, h('a', { href: href('record'), text: COPY.seeRecording })));
   }
+  const apps = live ? await api.apps().then((answer) => (Array.isArray(answer?.apps) ? answer.apps : []), () => []) : [];
+  if (apps.length > 1) root.appendChild(appSwitch(apps));
   const noActions = (wf.workflows ?? []).length === 0;
   if (noActions && live) {
     root.appendChild(welcomePanel());
@@ -185,7 +217,7 @@ export async function renderOverview() {
     root.appendChild(emptyState('No targets yet', 'Add an action to get started.'));
     return root;
   }
-  root.appendChild(healthStrip(pbt, targets));
+  root.appendChild(healthStrip(pbt, targets, !live));
   root.appendChild(h('h2', { class: 'section-title', text: targets.length === 1 ? 'Target' : 'Targets' }));
   root.appendChild(h('div', { class: 'card-grid' }, ...targets.map((t, i) => targetCard(t, wf.workflows ?? [], i))));
   return root;

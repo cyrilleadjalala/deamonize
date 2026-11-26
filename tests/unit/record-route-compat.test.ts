@@ -22,6 +22,7 @@ const start = async (set: unknown, url: string) => {
   const ctx = {
     services: { recording } as unknown as StudioServices,
     sample: false,
+    applications: { selectFor: async () => 'ok' as const, release: () => undefined },
     loadSet: async () => ({ set, outputs: {} }),
   } as unknown as RouteContext;
   const route = recordRoutes(ctx).find((r) => r.path === '/api/record/start')!;

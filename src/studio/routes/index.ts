@@ -1,5 +1,6 @@
 /** The default route registry. Owned by the foundation group: the other groups fill the route modules, not this list. */
 import { activityRoutes } from './activity.js';
+import { appRoutes } from './apps.js';
 import { approvalsRoutes } from './approvals.js';
 import { compileRoutes } from './compile.js';
 import { powerRoutes } from './power.js';
@@ -22,4 +23,5 @@ export const DEFAULT_ROUTES: RouteFactory[] = [
     activityRoutes,
     systemRoutes,
     daemonizePowerRoutes,
+    appRoutes,
 ];

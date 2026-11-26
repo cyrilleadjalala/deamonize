@@ -28,6 +28,7 @@ function setup(workflowUrl: string | null = 'https://shop.test/path') {
   const sessions = new MemorySessions();
   const ctx = {
     services: { recording, sessions } as unknown as StudioServices,
+    applications: { selectFor: async () => 'ok' as const, release: () => undefined },
     loadSet: async () => ({ set: workflowUrl === null ? undefined : { startUrl: workflowUrl }, outputs: {} }),
   } as unknown as RouteContext;
   const routes = [...recordRoutes(ctx), ...sessionRoutes(ctx)];

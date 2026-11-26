@@ -1,7 +1,8 @@
 /** Group G3: `POST /api/record/start`, `GET /api/record/status`, `POST /api/record/stop`. */
 import { BODY_MUST_BE_EMPTY, FIELD_NOT_BOOLEAN } from '../messages/record.js';
 import { LOAD_UNREADABLE, SAMPLE_MODE, UNEXPECTED_FIELD } from '../messages/common.js';
-import { checkSameOrigin } from '../../workflow/origin-guard.js';
+import { APP_BUSY } from '../messages/apps.js';
+import { RECORD_BUSY } from '../messages/record.js';
 import { validateName, validateUrl } from '../validate-action.js';
 import type { RouteContext, RouteDef } from './types.js';
 
@@ -13,7 +14,7 @@ export function recordRoutes(ctx: RouteContext): RouteDef[] {
     {
       path: '/api/record/start',
       remote: 'blocked',
-      // The sample-mode refusal is made by the handler, after the origin check, which writes nothing (12.13)
+      // The handler makes the sample-mode refusal itself
       writes: false,
       handlers: {
         POST: async ({ body }) => {
@@ -27,19 +28,24 @@ export function recordRoutes(ctx: RouteContext): RouteDef[] {
           if (body.reuseSession !== undefined && typeof body.reuseSession !== 'boolean') {
             return { status: 400, body: { error: FIELD_NOT_BOOLEAN, field: 'reuseSession' } };
           }
-          let existing;
-          try {
-            existing = (await ctx.loadSet()).set;
-          } catch {
-            return { status: 409, body: { error: LOAD_UNREADABLE, field: 'url' } };
-          }
-          const same = checkSameOrigin(existing, url.value);
-          if (!same.ok) return { status: 409, body: { error: same.message, field: 'url' } };
           if (ctx.sample) return { status: 409, body: { error: SAMPLE_MODE } };
-          const outcome = recording.start({ name: name.value, url: url.value, reuseSession: body.reuseSession === true });
-          return outcome.status === 202
-            ? { status: 202, body: { state: 'recording' } }
-            : { status: 409, body: { error: outcome.message } };
+          // A second recording must not move the files under the first one
+          if (recording.isActive()) return { status: 409, body: { error: RECORD_BUSY } };
+          // The recording goes to the file of its application: another site gets its own
+          if ((await ctx.applications.selectFor(url.value)) === 'busy') return { status: 409, body: { error: APP_BUSY } };
+          try {
+            try {
+              await ctx.loadSet();
+            } catch {
+              return { status: 409, body: { error: LOAD_UNREADABLE, field: 'url' } };
+            }
+            const outcome = recording.start({ name: name.value, url: url.value, reuseSession: body.reuseSession === true });
+            return outcome.status === 202
+              ? { status: 202, body: { state: 'recording' } }
+              : { status: 409, body: { error: outcome.message } };
+          } finally {
+            ctx.applications.release();
+          }
         },
       },
     },

@@ -42,7 +42,8 @@ import { createServices } from './services.js';
 import { AGENT_REFUSED, agentMayCall } from './agent-access.js';
 import { requiredSecrets } from './required-secrets.js';
 import { DEFAULT_ROUTES } from './routes/index.js';
-import type { RouteContext, RouteDef, RouteFactory, RouteMethod } from './routes/types.js';
+import type { Applications, RouteContext, RouteDef, RouteFactory, RouteMethod } from './routes/types.js';
+import { AppFiles } from './app-files.js';
 import { BODY_NOT_JSON, BODY_NOT_OBJECT, BODY_TOO_LARGE, LOAD_INVALID, LOAD_TOO_LARGE, LOAD_UNREADABLE, METHOD_NOT_ALLOWED, REMOTE_REFUSED, SAMPLE_MODE } from './messages/common.js';
 
 export interface StudioOptions {
@@ -333,7 +334,8 @@ export async function startStudio(options: StudioOptions = {}): Promise<StudioHa
   const agentToken = options.agentToken ?? randomBytes(24).toString('base64url');
   const env = options.env ?? process.env;
   const sample = options.sampleData === true;
-  const workflowFile = options.workflowFile ?? DEFAULT_WORKFLOWS_FILE;
+  /** One Workflow_File per application; the Studio works on the active one. */
+  const appFiles = new AppFiles(options.workflowFile ?? DEFAULT_WORKFLOWS_FILE);
   const outDir = options.outDir ?? DEFAULT_OUTPUT_DIR;
   const staticDir = resolve(options.staticDir ?? join(dirname(fileURLToPath(import.meta.url)), 'ui'));
   const pbtTimeoutMs = options.pbtTimeoutMs ?? DEFAULT_PBT_TIMEOUT_MS;
@@ -351,7 +353,10 @@ export async function startStudio(options: StudioOptions = {}): Promise<StudioHa
   /** The App_Data_Dir when it is usable (known after the services exist); the Playground gives it to its server. */
   let dataDir: string | undefined;
   const services = createServices(options.services, {
-    workflowFile: resolve(workflowFile),
+    get workflowFile() {
+      return appFiles.file();
+    },
+    otherApp: () => appFiles.otherId(),
     outDir: resolve(outDir),
     cwd: process.cwd(),
     sample,
@@ -359,7 +364,7 @@ export async function startStudio(options: StudioOptions = {}): Promise<StudioHa
     ...(options.home === undefined ? {} : { home: options.home }),
     loadSet: async () => {
       try {
-        return { set: (await loadLive({ workflowFile, outDir: activeOutDir, graphFile: options.graphFile })).targets[0]?.set };
+        return { set: (await loadLive({ workflowFile: appFiles.file(), outDir: activeOutDir, graphFile: options.graphFile })).targets[0]?.set };
       } catch {
         return { set: undefined };
       }
@@ -417,8 +422,10 @@ export async function startStudio(options: StudioOptions = {}): Promise<StudioHa
   /** Every value the Redactor must remove from a response, besides the environment ones. */
   const knownValues = (extra: readonly string[] = []): string[] => [...extra, ...knownSecretValues, ...services.vault.values(), ...services.sessions.knownValues()];
   const load = async (): Promise<Loaded> => {
+    // A recording that saved nothing leaves no application behind
+    if (!sample && !services.recording.isActive()) await appFiles.settle();
     await refreshActive();
-    const data = sample ? loadSample() : await loadLive({ workflowFile, outDir: activeOutDir, graphFile: options.graphFile });
+    const data = sample ? loadSample() : await loadLive({ workflowFile: appFiles.file(), outDir: activeOutDir, graphFile: options.graphFile });
     knownSecretValues = data.secretValues;
     if (!sample) await services.sessions.refresh().catch(() => undefined);
     return data;
@@ -478,10 +485,38 @@ export async function startStudio(options: StudioOptions = {}): Promise<StudioHa
   const configuredSecretVariables = async (): Promise<ReadonlySet<string>> => (await secretStatus())?.configured ?? new Set<string>();
 
   // The route registry: every module's routes by exact path. A duplicate path is a programming error.
+  const busy = (): boolean => services.recording.isActive() || services.compiler.status().state === 'running';
+  /** After a switch the output folder follows, and a server started for the other application stops. */
+  const switched = async (before: string): Promise<void> => {
+    if (appFiles.file() === before) return;
+    await playground?.stop().catch(() => undefined);
+    await refreshActive();
+  };
+  const applications: Applications = {
+    list: () => appFiles.list(),
+    select: async (id) => {
+      if (busy()) return 'busy';
+      const before = appFiles.file();
+      if (!(await appFiles.select(id))) return 'unknown';
+      await switched(before);
+      return 'ok';
+    },
+    selectFor: async (url) => {
+      if (busy()) return 'busy';
+      const before = appFiles.file();
+      await appFiles.selectFor(url);
+      await switched(before);
+      return 'ok';
+    },
+    release: () => appFiles.release(),
+  };
   const routeContext: RouteContext = {
     services,
     playground,
-    workflowFile: resolve(workflowFile),
+    get workflowFile() {
+      return appFiles.file();
+    },
+    applications,
     outDir: resolve(outDir),
     sample,
     activeApplication: async (): Promise<ActiveApplication> => services.locator.current(),

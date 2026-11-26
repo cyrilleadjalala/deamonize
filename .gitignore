@@ -66,3 +66,5 @@ kiro-extension/node_modules/
 .kiro/settings/mcp.json
 # Output of the extension build: templates bundled from power/
 kiro-extension/templates/
+# The Studio keeps one workflow file per additional application here
+daemonize.apps/

@@ -4,48 +4,65 @@ import type { StartInput, StudioServices } from '../../src/studio/contracts.js';
 import { recordRoutes } from '../../src/studio/routes/record.js';
 import type { RouteContext } from '../../src/studio/routes/types.js';
 import { LOAD_UNREADABLE, SAMPLE_MODE } from '../../src/studio/messages/common.js';
-import { foreignOriginMessage } from '../../src/workflow/origin-guard.js';
+import { APP_BUSY } from '../../src/studio/messages/apps.js';
+import { RECORD_BUSY } from '../../src/studio/messages/record.js';
 
 class Spy extends InertRecordingManager {
   starts: StartInput[] = [];
+  active = false;
   override start(input: StartInput) {
     this.starts.push(input);
     return { status: 202 as const };
   }
+  override isActive() {
+    return this.active;
+  }
 }
-const held = { targetType: 'web', startUrl: 'https://shop.test/login', workflows: [{ id: 'w', toolName: 't', steps: [] }] };
 
-const start = async (over: { set?: unknown; sample?: boolean; fail?: boolean }, url: string) => {
+const start = async (over: { sample?: boolean; fail?: boolean; active?: boolean; busy?: boolean }, url: string) => {
   const recording = new Spy();
+  recording.active = over.active === true;
+  const selected: string[] = [];
   const ctx = {
     services: { recording } as unknown as StudioServices,
     sample: over.sample === true,
-    workflowFile: 'C:\\private\\folder\\daemonize.workflows.json',
+    applications: {
+      selectFor: async (wanted: string) => {
+        if (over.busy === true) return 'busy' as const;
+        selected.push(wanted);
+        return 'ok' as const;
+      },
+      release: () => selected.push('released'),
+    },
     loadSet: async () => {
       if (over.fail === true) throw new Error('unreadable');
-      return { set: 'set' in over ? over.set : held, outputs: {} };
+      return { set: undefined, outputs: {} };
     },
   } as unknown as RouteContext;
   const route = recordRoutes(ctx).find((r) => r.path === '/api/record/start')!;
   const res = await route.handlers.POST!({ method: 'POST', query: new URLSearchParams(), body: { name: 'Find', url }, signal: new AbortController().signal });
-  return { res, recording };
+  return { res, recording, selected };
 };
 
-describe('record route: another origin is refused (Requirements 12.1, 12.2, 12.3, 12.11, 12.13)', () => {
-  it('answers 409 with field url, the held origin, and starts nothing', async () => {
-    const { res, recording } = await start({}, 'https://other.test/');
-    expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: foreignOriginMessage('https://shop.test'), field: 'url' });
-    expect((res.body as { error: string }).error).toContain('https://shop.test');
-    expect((res.body as { error: string }).error).toMatch(/another folder/);
-    expect((res.body as { error: string }).error).not.toMatch(/[\\/]daemonize|private/);
+describe('record route: each application records into its own file', () => {
+  it('shows the application of the address, then starts the recording', async () => {
+    const { res, recording, selected } = await start({}, 'https://other.test/');
+    expect(res.status).toBe(202);
+    expect(selected).toEqual(['https://other.test/', 'released']);
+    expect(recording.starts).toHaveLength(1);
+  });
+
+  it('keeps the application while a recording runs', async () => {
+    const { res, recording, selected } = await start({ active: true }, 'https://other.test/');
+    expect(res).toEqual({ status: 409, body: { error: RECORD_BUSY } });
+    expect(selected).toEqual([]);
     expect(recording.starts).toEqual([]);
   });
 
-  it('treats the default port as the same address', async () => {
-    expect((await start({}, 'https://shop.test:443/x')).res.status).toBe(202);
-    expect((await start({}, 'https://shop.test:8443/x')).res.status).toBe(409);
-    expect((await start({}, 'http://shop.test/x')).res.status).toBe(409);
+  it('keeps the application while a build runs', async () => {
+    const { res, recording } = await start({ busy: true }, 'https://other.test/');
+    expect(res).toEqual({ status: 409, body: { error: APP_BUSY } });
+    expect(recording.starts).toEqual([]);
   });
 
   it('answers the standard unreadable message when the file cannot be read', async () => {
@@ -54,12 +71,10 @@ describe('record route: another origin is refused (Requirements 12.1, 12.2, 12.3
     expect(recording.starts).toEqual([]);
   });
 
-  it('in sample mode gives the same 409 for another origin and the sample-mode message otherwise', async () => {
-    const other = await start({ sample: true }, 'https://other.test/');
-    expect(other.res.status).toBe(409);
-    expect((other.res.body as { field?: string }).field).toBe('url');
-    const same = await start({ sample: true }, 'https://shop.test/x');
-    expect(same.res).toEqual({ status: 409, body: { error: SAMPLE_MODE } });
-    expect(same.recording.starts).toEqual([]);
+  it('answers the sample-mode message in sample mode, and selects nothing', async () => {
+    const { res, recording, selected } = await start({ sample: true }, 'https://other.test/');
+    expect(res).toEqual({ status: 409, body: { error: SAMPLE_MODE } });
+    expect(selected).toEqual([]);
+    expect(recording.starts).toEqual([]);
   });
 });

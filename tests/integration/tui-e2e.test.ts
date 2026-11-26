@@ -18,7 +18,8 @@ const set: WorkflowSet = {
   version: '1',
   targetType: 'tui',
   targetName: 'Greeter',
-  startCommand: [process.execPath, greeter],
+  // Named as a user types it, without the extension Windows would need
+  startCommand: ['node', greeter],
   workflows: [
     {
       id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',

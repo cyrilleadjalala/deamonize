@@ -52,7 +52,9 @@ describe('generated code of a set that uses none of the new features', () => {
             options: Record<string, { sandboxImage: { copy: string[] } }>;
           };
           const before = snapshot.options[optionName].sandboxImage.copy;
-          expect(image.copy.filter((entry) => entry !== 'omission.js' && entry !== 'trace.js')).toEqual(before);
+          // A terminal target also gets program-path.js, where the program it starts is
+          expect(image.copy.filter((entry) => entry !== 'omission.js' && entry !== 'trace.js' && entry !== 'program-path.js')).toEqual(before);
+          expect(image.copy.includes('program-path.js')).toBe(name === 'tui');
           expect(image.copy).toContain('omission.js');
           expect((await out.read('omission.ts')).length).toBeGreaterThan(0);
         } finally {

@@ -4,6 +4,7 @@ import { keyToSequence } from './keys.js';
 import { TerminalScreen } from './terminal-screen.js';
 import { DEFAULT_TERMINAL_COLS, DEFAULT_TERMINAL_ROWS } from '../recorder/terminal-recorder.js';
 import { compileStepWait, waitForPattern, PatternTimeoutError, type CompiledScreenPattern } from '../replay/runtime/pattern-wait.js';
+import { programPath } from '../replay/runtime/program-path.js';
 import type { SandboxDriver } from './driver.js';
 
 const DEFAULT_WAIT_MS = 15000;
@@ -41,7 +42,7 @@ export class PtyDriver implements SandboxDriver {
     this.exited = false;
 
     screen.touch();
-    const ptyProcess = pty.spawn(this.command, this.args, {
+    const ptyProcess = pty.spawn(programPath(this.command, { cwd: this.options.cwd }), this.args, {
       cols: screen.cols,
       rows: screen.rows,
       name: 'xterm-256color',

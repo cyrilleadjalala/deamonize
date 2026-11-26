@@ -1,5 +1,5 @@
 /**
- * Markers of the lines that the firewall change adds to the generated `mcp-server.ts` and `replay.ts`.
+ * Markers of the lines that the firewall change, and later ones, add to the generated `mcp-server.ts` and `replay.ts`.
  * Every added line ends with `FW_MARK`, so the regression test can remove exactly those lines and compare the rest
  * of an old snapshot byte for byte. Lines are only added, never edited.
  */
@@ -30,6 +30,9 @@ export const FW_LINE_PATTERNS = {
   traceStep: /^\s*traceStep\(index\);/,
   enterTraceScope: /^\s*enterTraceScope\(\);/,
   traceResult: /^\s*Object\.assign\(result, \{ trace:/,
+  /** replay.ts of a terminal target: where its program is */
+  programImport: /^import \{ withProgramPath \} from ["']\.\/program-path\.js["'];/,
+  programPath: /^\s*overrides = \{ \.\.\.overrides, command: withProgramPath\(/,
 } as const;
 
 /** Appends the marker to a line of generated code. */

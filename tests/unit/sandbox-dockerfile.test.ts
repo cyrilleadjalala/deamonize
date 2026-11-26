@@ -71,6 +71,7 @@ describe('Dockerfile generation', () => {
         'COPY omission.js ./omission.js',
         'COPY trace.js ./trace.js',
         'COPY pattern-wait.js ./pattern-wait.js',
+        'COPY program-path.js ./program-path.js',
         'USER node',
         'ENTRYPOINT ["node", "/sandbox/replay.js", "--container"]',
         '',

@@ -231,6 +231,8 @@ export class Compiler {
     const firewallSources = await Promise.all(FIREWALL_RUNTIME_MODULES.map(async (name) => [name, await readFile(join(RUNTIME_DIR, name + '.ts'), 'utf-8')] as const));
     // Waiting for a pattern of the rendered screen: only a terminal target replays a pty
     const patternWaitSource = set.targetType === 'tui' ? await readFile(RUNTIME_PATTERN_WAIT, 'utf-8') : undefined;
+    // Where the program to start is: only a terminal target starts one
+    const programPathSource = set.targetType === 'tui' ? await readFile(join(RUNTIME_DIR, 'program-path.ts'), 'utf-8') : undefined;
     // Strict Level 2 execution with Playwright: only a web target replays a browser
     const webStepsSource = set.targetType === 'web' ? await readFile(RUNTIME_WEB_STEPS, 'utf-8') : undefined;
     const browserLaunchSource = set.targetType === 'web' ? await readFile(RUNTIME_BROWSER_LAUNCH, 'utf-8') : undefined;
@@ -292,6 +294,7 @@ export class Compiler {
       omission: join(outputDir, 'omission.js'),
       ...Object.fromEntries(FIREWALL_RUNTIME_MODULES.flatMap((name) => [[name + 'Source', join(outputDir, name + '.ts')], [name, join(outputDir, name + '.js')]])),
       ...(patternWaitSource === undefined ? {} : { patternWaitSource: join(outputDir, 'pattern-wait.ts'), patternWait: join(outputDir, 'pattern-wait.js') }),
+      ...(programPathSource === undefined ? {} : { programPathSource: join(outputDir, 'program-path.ts'), programPath: join(outputDir, 'program-path.js') }),
       ...(webStepsSource === undefined ? {} : { webStepsSource: join(outputDir, 'web-steps.ts'), webSteps: join(outputDir, 'web-steps.js') }),
       ...(browserLaunchSource === undefined ? {} : { browserLaunchSource: join(outputDir, 'browser-launch.ts'), browserLaunch: join(outputDir, 'browser-launch.js') }),
       ...(httpReplaySource === undefined ? {} : { httpReplaySource: join(outputDir, 'http-replay.ts'), httpReplay: join(outputDir, 'http-replay.js') }),
@@ -334,6 +337,10 @@ export class Compiler {
       ...(patternWaitSource === undefined ? [] : [
         writeFile(join(outputDir, 'pattern-wait.ts'), patternWaitSource),
         writeFile(join(outputDir, 'pattern-wait.js'), this.toJavaScript(patternWaitSource)),
+      ]),
+      ...(programPathSource === undefined ? [] : [
+        writeFile(join(outputDir, 'program-path.ts'), programPathSource),
+        writeFile(join(outputDir, 'program-path.js'), this.toJavaScript(programPathSource)),
       ]),
       ...(webStepsSource === undefined ? [] : [
         writeFile(join(outputDir, 'web-steps.ts'), webStepsSource),

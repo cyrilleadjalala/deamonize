@@ -6,6 +6,7 @@ import { saveWorkflow } from './save-workflow.js';
 import type { SandboxSpec } from '../../types.js';
 import type { RecordSummary } from './record.js';
 import { extractTerminalZone } from '../../replay/runtime/extract.js';
+import { programPath } from '../../replay/runtime/program-path.js';
 import { dataSchemaFor } from '../../schema/data-schema.js';
 import type { ResultZone, ScreenContent } from '../../types.js';
 
@@ -50,6 +51,13 @@ export interface TerminalOutput {
   off?(event: 'resize', listener: () => void): unknown;
 }
 
+/**
+ * Terminal modes a program, or the Windows pseudo-console that runs it, asks for and that change what the keys send:
+ * the Windows key format and the focus reports. The user's terminal is never asked for them: the recorder reads plain
+ * keys, and with the Windows format it would see neither the menu key nor the typed text.
+ */
+const KEY_MODES = /\x1b\[\?(?:9001|1004)[hl]/g;
+
 export interface RecordTuiSummary extends RecordSummary {
   /** Typed values stored as they are, not marked as variables: they end up in the file. */
   constantTypedValues: number;
@@ -84,7 +92,7 @@ export async function recordTui(options: RecordTuiOptions): Promise<RecordTuiSum
   });
 
   const [command, ...args] = options.command;
-  const program = pty.spawn(command, args, { cols, rows, name: 'xterm-256color', cwd: options.cwd });
+  const program = pty.spawn(programPath(command, { cwd: options.cwd }), args, { cols, rows, name: 'xterm-256color', cwd: options.cwd });
   let exitCode: number | undefined;
 
   // The program follows the user's window, but the workflow keeps the initial size
@@ -109,7 +117,7 @@ export async function recordTui(options: RecordTuiOptions): Promise<RecordTuiSum
   output.on?.('resize', onResize);
 
   program.onData((data: string) => {
-    output.write(data);
+    output.write(data.replace(KEY_MODES, ''));
     screen.write(data);
   });
 

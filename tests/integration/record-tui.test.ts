@@ -112,8 +112,9 @@ describe('recordTui: record a terminal program, then replay it', () => {
     const out = join(dir, 'exits.json');
     const terminal = fakeTerminal();
 
+    // `node`, as a user types it: on Windows the program is node.exe
     const recording = recordTui({
-      command: [process.execPath, greeter],
+      command: ['node', greeter],
       name: 'Greeter',
       label: 'Quit at once',
       out,
@@ -130,6 +131,31 @@ describe('recordTui: record a terminal program, then replay it', () => {
 
     expect(summary.programExitCode).toBe(0);
     expect(summary.steps).toBe(4);
+
+    // The file keeps the name as it was typed, and a replay starts it too
+    const set = deserializeWorkflowSet(await readFile(out, 'utf-8'));
+    expect(set.startCommand).toEqual(['node', greeter]);
+    const replayed = await new Replayer(() => new PtyDriver('node', [greeter])).replay(set.workflows[0], {}, 20000);
+    expect(replayed.success).toBe(true);
+  }, 60000);
+
+  it('never asks the user\'s terminal for the Windows key format or for focus reports', async () => {
+    const asks = "process.stdout.write('\\x1b[?9001h\\x1b[?1004hready> '); process.stdin.once('data', () => { process.stdout.write('\\x1b[?1004l\\x1b[?9001l', () => process.exit(0)); });";
+    const terminal = fakeTerminal();
+    const recording = recordTui({
+      command: [process.execPath, '-e', asks],
+      name: 'Modes',
+      label: 'Modes',
+      out: join(dir, 'modes.json'),
+      input: terminal.input,
+      output: terminal.output,
+    });
+
+    await terminal.waitFor('ready>');
+    terminal.type('x\r');
+    await recording;
+
+    expect(terminal.shown()).not.toMatch(/\x1b\[\?(?:9001|1004)[hl]/);
   }, 60000);
 
   it('refuses to save a recording in which nothing was done', async () => {

@@ -147,6 +147,31 @@ export const ALLOWED_DIFFERENCES: ReadonlyArray<AllowedDifference> = [
     description: 'replay.ts: the trace in the result of the container entry (marked line)',
     removeFromTexts: (files) => removeMarkedLines(files, REPLAY_TEXTS, FW_LINE_PATTERNS.traceResult),
   },
+  // ---- a terminal program named without its extension starts on Windows too ----
+  {
+    description: 'program-path.ts and program-path.js in the list of files of a terminal output folder',
+    remove: (snapshot) => {
+      for (const option of Object.values(snapshot.options)) {
+        option.files = option.files.filter((file) => file !== 'program-path.ts' && file !== 'program-path.js');
+      }
+    },
+  },
+  {
+    description: 'program-path.js in the copy list of the sandbox image',
+    remove: (snapshot) => {
+      for (const option of Object.values(snapshot.options)) {
+        option.sandboxImage.copy = option.sandboxImage.copy.filter((file) => file !== 'program-path.js');
+      }
+    },
+  },
+  {
+    description: 'replay.ts: the import of program-path.js (marked line)',
+    removeFromTexts: (files) => removeMarkedLines(files, REPLAY_TEXTS, FW_LINE_PATTERNS.programImport),
+  },
+  {
+    description: 'replay.ts: the program of the command resolved before it starts (marked line)',
+    removeFromTexts: (files) => removeMarkedLines(files, REPLAY_TEXTS, FW_LINE_PATTERNS.programPath),
+  },
 ];
 
 const lf = (text: string): string => text.replace(/\r\n/g, '\n');

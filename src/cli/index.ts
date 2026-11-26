@@ -20,6 +20,12 @@ const DEFAULT_OUTPUT_DIR = 'daemonize-out';
 
 const collect = (value: string, previous: string[] = []): string[] => [...previous, value];
 
+/**
+ * Set by a terminal recording whose program ended by itself on Windows: the pseudo-console it ran in then keeps this
+ * process running, and the user would never get the prompt back.
+ */
+let leaveWhenDone = false;
+
 /** The sandbox flags of record and compile, or undefined when none was given. Invalid values fail before anything runs. */
 function sandboxFlags(
   options: { sandboxImage?: string; sandboxPackage?: string[]; sandboxInstall?: string[]; sandboxNetwork?: string },
@@ -135,6 +141,7 @@ export function buildProgram(deps: CliDeps = defaultDeps): Command {
         console.log(`Screen waits: ${summary.screenWaits} of ${summary.steps} step(s) wait for a pattern of the screen at replay.`);
         if (summary.programExitCode !== undefined) {
           console.log(chalk.yellow(`The program exited with code ${summary.programExitCode}.`));
+          leaveWhenDone = process.platform === 'win32';
         }
         if (summary.constantTypedValues > 0) {
           console.log(
@@ -378,6 +385,7 @@ function describeSummary(summary: RecordSummary): string {
 async function main(): Promise<void> {
   try {
     await buildProgram().parseAsync(process.argv);
+    if (leaveWhenDone) process.exit(0);
   } catch (err) {
     console.error(chalk.red(`Error: ${(err as Error).message}`));
     process.exitCode = 1;

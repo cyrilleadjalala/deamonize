@@ -500,6 +500,8 @@ const TERMINAL_RUNTIME = [
   `  let exited = false;`,
   `  let timer: NodeJS.Timeout | undefined;`,
   ``,
+  // Windows: node-pty needs the extension of the program, see program-path.ts
+  marked(`  overrides = { ...overrides, command: withProgramPath(overrides.command ?? START_COMMAND) };`),
   `  const [command, ...commandArgs] = overrides.command ?? START_COMMAND;`,
   `  const program = pty.spawn(command, commandArgs, { cols: COLS, rows: ROWS, name: "xterm-256color" });`,
   `  const outputListeners = new Set<() => void>();`,
@@ -1243,6 +1245,7 @@ export class McpGenerator {
           `import { resolveTimeoutMs } from "./settle.js";`,
           `import { compileStepWait, waitForPattern, patternTimeoutResult, type CompiledScreenPattern } from "./pattern-wait.js";`,
           `import { boundText, extractTerminalZone, zoneFailureResult, type ExtractorLike } from "./extract.js";`,
+          marked(`import { withProgramPath } from "./program-path.js";`),
         ]),
       ...(withCall ? [`import { ${set.targetType === 'web' && http ? 'planSkips, omittedSkips' : 'planSkips'} } from "./omission.js";`] : []),
       marked(`import { traceStep, enterTraceScope, buildTrace, takeMarks } from "./trace.js";`),
@@ -1355,7 +1358,7 @@ export class McpGenerator {
     const copy = [
       'replay.js', 'screen-hash.js', 'settle.js', 'extract.js', 'omission.js', 'trace.js',
       ...(terminal
-        ? ['pattern-wait.js']
+        ? ['pattern-wait.js', 'program-path.js']
         : ['row-resolver.js', 'step-plan.js', 'totp.js', 'vault-format.js', 'vault-reader.js', 'web-steps.js', 'browser-launch.js', ...(http ? ['http-replay.js'] : []), ...(healEnabled(set, options) ? ['heal'] : [])]),
     ];
     const dockerfile = renderDockerfile({ targetType: set.targetType, copy, sandbox: set.sandbox, playwrightVersion: PLAYWRIGHT_VERSION });

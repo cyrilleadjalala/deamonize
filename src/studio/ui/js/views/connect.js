@@ -22,21 +22,22 @@ const scopeWord = (scope) => (scope === 'global' ? COPY.scopeGlobal : COPY.scope
 /**
  * "Connect to Kiro": a choice of scope, a preview dialog that shows the exact folder, every file with its outcome and
  * the backup statement, a success screen, removal, a choice of Kiro Power or Direct connection, and "Copy MCP configuration".
+ * @param {{ lead?: string }} [options] `lead` replaces the introduction (the tool is already in Kiro).
  * @returns {HTMLElement}
  */
-export function connectCard() {
+export function connectCard(options = {}) {
   const root = h('section', { class: 'panel connect-card', 'aria-labelledby': 'connect-title', id: 'connect-card' });
   root.append(h('h3', { class: 'panel-title', id: 'connect-title', text: COPY.connectTitle }));
   const body = h('div', { class: 'connect-body' }, h('p', { class: 'muted', text: COPY.checking, role: 'status' }));
   root.append(body);
-  load(body).catch(() => {
+  load(body, options.lead).catch(() => {
     body.replaceChildren(h('p', { class: 'error-text', role: 'alert', text: COPY.notBuilt }));
   });
   return root;
 }
 
-/** @param {HTMLElement} body */
-async function load(body) {
+/** @param {HTMLElement} body @param {string} [lead] */
+async function load(body, lead) {
   const info = await api.powerInfo();
   if (info?.available !== true) {
     body.replaceChildren(h('p', { class: 'muted', text: COPY.notBuilt }));
@@ -191,7 +192,7 @@ async function load(body) {
   });
 
   body.replaceChildren(
-    h('p', { text: COPY.connectLead }),
+    h('p', { id: 'connect-lead', text: lead ?? COPY.connectLead }),
     scopeSet,
     globalSlot,
     folderSlot,

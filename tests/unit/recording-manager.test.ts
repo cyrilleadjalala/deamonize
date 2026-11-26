@@ -220,13 +220,13 @@ describe('Recording_Manager', () => {
 
   describe('"Save and add to Kiro" on the end sheet', () => {
     const fakePower = (over: { homeExists?: boolean; failWith?: string } = {}) => {
-      const installs: Array<{ scope: unknown; confirmationId: unknown }> = [];
+      const installs: Array<{ scope: unknown; confirmationId: unknown; mode?: unknown }> = [];
       const power = {
         info: async () => ({ kiroHomeExists: over.homeExists ?? true }) as never,
         preview: async (request: { scope: unknown }) => ({ confirmationId: 'c1', kiroPath: '/home/.kiro', scope: request.scope }) as never,
-        install: async (request: { scope: unknown; confirmationId: unknown }) => {
+        install: async (request: { scope: unknown; confirmationId: unknown; mode?: unknown }) => {
           if (over.failWith !== undefined) throw new Error(over.failWith);
-          installs.push({ scope: request.scope, confirmationId: request.confirmationId });
+          installs.push({ scope: request.scope, confirmationId: request.confirmationId, mode: request.mode });
           return {} as never;
         },
       };
@@ -247,14 +247,14 @@ describe('Recording_Manager', () => {
     it('installs the tool in the global Kiro before the state is done', async () => {
       const { power, installs } = fakePower();
       const { manager } = await record('kiro', power);
-      expect(installs).toEqual([{ scope: 'global', confirmationId: 'c1' }]);
+      expect(installs).toEqual([{ scope: 'global', confirmationId: 'c1', mode: 'power' }]);
       expect(manager.status()).toMatchObject({ state: 'done', intent: 'kiro', kiro: { added: true, scope: 'global' } });
     });
 
     it('falls back to the open project when Kiro has no home folder', async () => {
       const { power, installs } = fakePower({ homeExists: false });
       await record('kiro', power);
-      expect(installs[0]?.scope).toBe('project');
+      expect(installs[0]).toMatchObject({ scope: 'project', mode: 'mcp' });
     });
 
     it('says why it failed and still ends in done: the tool is built', async () => {
@@ -264,6 +264,15 @@ describe('Recording_Manager', () => {
       expect(status.state).toBe('done');
       expect(status.kiro?.added).toBe(false);
       expect(status.kiro?.message).toContain('No write access');
+    });
+
+    it('never replaces an entry made from another folder without showing it', async () => {
+      const { power, installs } = fakePower();
+      power.preview = async () => ({ confirmationId: 'c1', kiroPath: '/home/.kiro', notices: [{ code: 'replaces-foreign', text: 'x' }] }) as never;
+      const { manager } = await record('kiro', power);
+      expect(installs).toEqual([]);
+      expect(manager.status().kiro?.added).toBe(false);
+      expect(manager.status().kiro?.message).toContain('another folder');
     });
 
     it('installs nothing for "Save only" and "Test first"', async () => {

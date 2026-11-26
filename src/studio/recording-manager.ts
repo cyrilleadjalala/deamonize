@@ -14,6 +14,7 @@ import {
   RECORD_FAILED,
   RECORD_NOT_RUNNING,
   KIRO_ADDED,
+  KIRO_FOREIGN,
   KIRO_NOT_ADDED,
   SESSION_NOT_CAPTURED,
   SESSION_NOT_FOUND,
@@ -290,8 +291,12 @@ class StudioRecordingManager implements RecordingManager {
       const info = await power.info();
       const scope = resolveInstallScope(this.finishScope, info.kiroHomeExists === true);
       const workspacePath = this.deps.workspacePath ?? dirname(this.deps.workflowFile);
-      const preview = await power.preview({ scope, ...(scope === 'project' ? { workspacePath } : {}) });
-      const installed = await power.install({ confirmationId: preview.confirmationId, kiroPath: preview.kiroPath, scope });
+      // A Kiro Power for all projects, the same default as the Connect card; one project can only take a direct entry
+      const mode: 'power' | 'mcp' = scope === 'global' && (info.kiroPowersExists === true || info.kiroHomeExists === true) ? 'power' : 'mcp';
+      const preview = await power.preview({ scope, mode, ...(scope === 'project' ? { workspacePath } : {}) });
+      // Nobody saw the preview: an entry made from another folder is never replaced without that
+      if (preview.notices?.some((notice) => notice.code === 'replaces-foreign') === true) throw new Error(KIRO_FOREIGN);
+      const installed = await power.install({ confirmationId: preview.confirmationId, kiroPath: preview.kiroPath, scope, mode });
       this.kiro = {
         added: true,
         message: KIRO_ADDED,

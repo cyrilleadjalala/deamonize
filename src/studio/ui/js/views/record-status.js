@@ -67,7 +67,8 @@ export async function renderRecordStatus() {
   if (demo !== null) return demo;
 
   const root = h('div', { class: 'view view-record' });
-  root.append(h('h1', { class: 'view-title', tabindex: '-1', text: COPY.recordTitle }), h('p', { class: 'view-lead', text: COPY.recordLead }));
+  const lead = h('p', { class: 'view-lead', text: COPY.recordLead });
+  root.append(h('h1', { class: 'view-title', tabindex: '-1', text: COPY.recordTitle }), lead);
 
   const lost = h('p', { class: 'notice', role: 'status', id: 'connection-lost', hidden: true, text: COPY.connectionLost });
   const announceLostOnce = { done: false };
@@ -160,14 +161,17 @@ export async function renderRecordStatus() {
         finalShown = true;
         const missing = missingSecretsOf(s);
         const tool = await newestToolName();
+        // Already in Kiro: nothing invites to connect it a second time
+        const added = s?.intent === 'kiro' && s?.kiro?.added === true;
+        lead.hidden = true;
         outcome.replaceChildren(
-          h('p', { text: COPY.doneLead }),
+          h('p', { text: added ? COPY_RECORD.doneAddedLead : COPY.doneLead }),
           h('p', { class: 'run-bar' },
             h('a', { class: 'btn btn-primary', id: 'test-it', href: tool ? href('playground', undefined, { tool }) : href('playground'), text: COPY.testIt }),
             ' ',
             h('a', { class: 'btn', href: href('credentials'), text: COPY.addCredentials })),
           ...(missing.length > 0 ? [credentialsBlock(missing)] : []),
-          connectCard()
+          connectCard(added ? { lead: COPY_RECORD.kiroAlreadyLead } : {})
         );
         // The end sheet of the panel in the page asked for a next step: take it, the user does not click twice
         if (s?.intent === 'test') {

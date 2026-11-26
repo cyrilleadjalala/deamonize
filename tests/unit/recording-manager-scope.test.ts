@@ -13,7 +13,7 @@ describe('Recording_Manager: the scope of "Save and add to Kiro" (Requirements 1
   it('uses global for both preview and install when chosen and the home folder exists', async () => {
     const r = await runKiroRecording('global');
     expect(r.previews).toEqual(['global']);
-    expect(r.previewRequests).toEqual([{ scope: 'global' }]);
+    expect(r.previewRequests).toEqual([{ scope: 'global', mode: 'power' }]);
     expect(r.installs).toEqual(['global']);
     expect(r.manager.status().kiro).toMatchObject({ added: true, scope: 'global' });
   });
@@ -21,7 +21,7 @@ describe('Recording_Manager: the scope of "Save and add to Kiro" (Requirements 1
   it('uses project for both when chosen and passes workspacePath to preview', async () => {
     const r = await runKiroRecording('project');
     expect(r.previews).toEqual(['project']);
-    expect(r.previewRequests).toEqual([{ scope: 'project', workspacePath: '/work' }]);
+    expect(r.previewRequests).toEqual([{ scope: 'project', mode: 'mcp', workspacePath: '/work' }]);
     expect(r.installs).toEqual(['project']);
     expect(r.manager.status().kiro?.scope).toBe('project');
   });
@@ -31,7 +31,7 @@ describe('Recording_Manager: the scope of "Save and add to Kiro" (Requirements 1
       workspacePath: '/custom/project',
       workflowFile: '/other/daemonize.workflows.json',
     });
-    expect(projectRun.previewRequests).toEqual([{ scope: 'project', workspacePath: '/custom/project' }]);
+    expect(projectRun.previewRequests).toEqual([{ scope: 'project', mode: 'mcp', workspacePath: '/custom/project' }]);
     expect(projectRun.installs).toEqual(['project']);
 
     const globalRun = await runKiroRecording('global', {
@@ -39,23 +39,23 @@ describe('Recording_Manager: the scope of "Save and add to Kiro" (Requirements 1
       homeAtStart: true,
       homeAtInstall: true,
     });
-    expect(globalRun.previewRequests).toEqual([{ scope: 'global' }]);
+    expect(globalRun.previewRequests).toEqual([{ scope: 'global', mode: 'power' }]);
   });
 
   it('falls back from global to project when the home folder is gone at install time', async () => {
     const r = await runKiroRecording('global', { homeAtStart: true, homeAtInstall: false });
-    expect(r.previewRequests).toEqual([{ scope: 'project', workspacePath: '/work' }]);
+    expect(r.previewRequests).toEqual([{ scope: 'project', mode: 'mcp', workspacePath: '/work' }]);
     expect(r.installs).toEqual(['project']);
     expect(r.manager.status().kiro?.scope).toBe('project');
   });
 
   it('passes workspacePath when ~/.kiro does not exist and resolveInstallScope picks project', async () => {
     const undefRun = await runKiroRecording(undefined, { homeAtStart: false });
-    expect(undefRun.previewRequests).toEqual([{ scope: 'project', workspacePath: '/work' }]);
+    expect(undefRun.previewRequests).toEqual([{ scope: 'project', mode: 'mcp', workspacePath: '/work' }]);
     expect(undefRun.installs).toEqual(['project']);
 
     const globalChosenRun = await runKiroRecording('global', { homeAtStart: false });
-    expect(globalChosenRun.previewRequests).toEqual([{ scope: 'project', workspacePath: '/work' }]);
+    expect(globalChosenRun.previewRequests).toEqual([{ scope: 'project', mode: 'mcp', workspacePath: '/work' }]);
     expect(globalChosenRun.installs).toEqual(['project']);
   });
 

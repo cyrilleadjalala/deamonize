@@ -485,7 +485,7 @@ export const CAPTURE_SCRIPT = `
     const parts = [];
     let node = el;
     while (node && node.nodeType === 1 && node !== document.documentElement) {
-      if (node.id) {
+      if (node.id && !daemonizeIsGeneratedId(node.id)) {
         parts.unshift('#' + CSS.escape(node.id));
         break;
       }
@@ -616,6 +616,18 @@ export const CAPTURE_SCRIPT = `
     return (el.innerText !== undefined && el.innerText !== null ? el.innerText : el.textContent) || '';
   }
 
+  // The preview of a list item leaves out the labels of its buttons, like the replay does (extract.ts)
+  function itemText(item) {
+    const all = zoneText(item);
+    let rest = all;
+    item.querySelectorAll('button, [role=button]').forEach((button) => {
+      const label = zoneText(button).trim();
+      const at = label === '' ? -1 : rest.lastIndexOf(label);
+      if (at >= 0) rest = rest.slice(0, at) + rest.slice(at + label.length);
+    });
+    return rest.trim() === '' ? all : rest;
+  }
+
   function zoneWithin(el, selector) {
     return el.matches(selector) ? el : el.querySelector(selector);
   }
@@ -679,7 +691,7 @@ export const CAPTURE_SCRIPT = `
       const list = zoneWithin(el, LIST);
       if (!list) return { ok: false, badge: 'no list here', lines: ['Try "text", or click Wider to wrap a list.'], rects: [] };
       const allItems = Array.from(list.querySelectorAll('li, [role=listitem]')).filter((it) => it.closest(LIST) === list);
-      const items = allItems.map((it) => ({ el: it, text: collapse(zoneText(it)) })).filter((x) => x.text.length > 0);
+      const items = allItems.map((it) => ({ el: it, text: collapse(itemText(it)) })).filter((x) => x.text.length > 0);
       const lines = items.slice(0, 3).map((x) => '\u2022 ' + clipLine(x.text, 64));
       if (items.length > 3) lines.push('+' + (items.length - 3) + ' more items');
       return {
@@ -930,7 +942,11 @@ export const CAPTURE_SCRIPT = `
       el.setAttribute('data-daemonize-panel', '');
       el.setAttribute('role', 'region');
       el.setAttribute('aria-label', 'Daemonize recorder');
-      ui.header = uiEl('div', '', 'display:flex;align-items:center;gap:8px');
+      // The page outlines are fixed layers of the same root: this backdrop covers them where the card is, and the
+      // content of the card sits above it
+      ui.backdrop = uiEl('div', '', 'position:absolute;inset:0;border-radius:16px;background:' + K.surface + ';z-index:1');
+      el.appendChild(ui.backdrop);
+      ui.header = uiEl('div', '', 'position:relative;z-index:2;display:flex;align-items:center;gap:8px');
       ui.dot = uiEl('span', '', 'width:10px;height:10px;border-radius:50%;background:' + K.red + ';flex:none');
       pulse(ui.dot);
       ui.title = uiEl('strong', 'Recording', 'flex:1;font-weight:600;font-size:14px');
@@ -939,10 +955,10 @@ export const CAPTURE_SCRIPT = `
       ui.header.append(ui.dot, ui.title, ui.count, ui.toggle);
       // The three times of a recording: steps, result, save
       ui.bars = [0, 1, 2].map(() => uiEl('span', '', 'flex:1;height:4px;border-radius:2px;background:' + K.tray));
-      ui.progress = uiEl('div', '', 'display:flex;gap:6px;margin-top:10px');
+      ui.progress = uiEl('div', '', 'position:relative;z-index:2;display:flex;gap:6px;margin-top:10px');
       ui.progress.setAttribute('aria-hidden', 'true');
       ui.progress.append(...ui.bars);
-      ui.phase = uiEl('p', '', 'margin-top:6px;font-size:12px;color:' + K.muted);
+      ui.phase = uiEl('p', '', 'position:relative;z-index:2;margin-top:6px;font-size:12px;color:' + K.muted);
       el.append(ui.header, ui.progress, ui.phase);
       // Collapsed: a round bubble with the red dot and the number of steps
       ui.bubbleCount = uiEl('span', '', 'position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:' + K.violet + ';color:#fff;font:600 11px/18px ' + FONT + ';text-align:center;padding:0 4px;box-sizing:border-box');
@@ -953,7 +969,7 @@ export const CAPTURE_SCRIPT = `
       ui.bubble.style.display = 'none';
       el.appendChild(ui.bubble);
       // While the person picks the result: a slim single-row bar at the top, an interactive outline and live preview
-      ui.banner = uiEl('div', '', FLOAT + 'top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:none;align-items:center;gap:6px;white-space:nowrap;border-radius:12px;padding:4px 8px 4px 10px', 'mark-banner');
+      ui.banner = uiEl('div', '', FLOAT + 'z-index:3;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:none;align-items:center;gap:6px;white-space:nowrap;border-radius:12px;padding:4px 8px 4px 10px', 'mark-banner');
       ui.banner.setAttribute('role', 'status');
       const bannerText = uiEl('span', 'Click the element that holds the result', 'font-weight:500;font-size:12px');
       ui.bannerWider = uiButton('\u2191', 'mark-wider', () => stepMarkDepth(1), 'icon');
@@ -976,14 +992,14 @@ export const CAPTURE_SCRIPT = `
       ui.banner.append(target, bannerText, ui.bannerWider, ui.bannerNarrower, ui.bannerPick, esc, cancelBtn);
       ui.hl = uiEl('div', '', 'position:fixed;box-sizing:border-box;display:none;pointer-events:none;border:2px solid ' + K.violet + ';border-radius:4px;background:rgba(145,71,255,.12);transition:left .08s ease-out,top .08s ease-out,width .08s ease-out,height .08s ease-out');
       ui.hlItems = uiEl('div', '', 'position:fixed;inset:0;display:none;pointer-events:none');
-      ui.tip = uiEl('div', '', FLOAT + 'display:none;pointer-events:none;border-radius:10px;padding:6px 10px;font-size:12px;max-width:340px;min-width:170px');
+      ui.tip = uiEl('div', '', FLOAT + 'z-index:3;display:none;pointer-events:none;border-radius:10px;padding:6px 10px;font-size:12px;max-width:340px;min-width:170px');
       ui.tipHead = uiEl('div', '', 'font-weight:600;color:' + K.text + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis');
       ui.tipBody = uiEl('div', '', 'margin-top:2px;font-size:11px;color:' + K.muted + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis');
       ui.tipHint = uiEl('div', 'Click to select \u00b7 \u2191\u2193 resize \u00b7 Esc cancel', 'margin-top:3px;font-size:10px;color:' + K.violetSoft);
       ui.tip.append(ui.tipHead, ui.tipBody, ui.tipHint);
       el.append(ui.banner, ui.hl, ui.hlItems, ui.tip);
     }
-    ui.body = uiEl('div', '', IS_TOP ? 'display:block;margin-top:10px' : 'display:block');
+    ui.body = uiEl('div', '', IS_TOP ? 'position:relative;z-index:2;display:block;margin-top:10px' : 'display:block');
     if (IS_TOP) {
       ui.last = uiEl('ul', '', 'list-style:none;display:none;flex-direction:column;gap:2px;margin-bottom:10px', 'last-steps');
       ui.body.appendChild(ui.last);
@@ -1105,6 +1121,7 @@ export const CAPTURE_SCRIPT = `
     ui.progress.style.display = collapsed ? 'none' : 'flex';
     ui.phase.style.display = collapsed ? 'none' : 'block';
     ui.bubble.style.display = collapsed ? 'inline-flex' : 'none';
+    ui.backdrop.style.display = collapsed ? 'none' : 'block';
     const phase = phaseNow();
     ui.bars.forEach((bar, index) => { bar.style.background = index <= phase ? K.violet : K.tray; });
     ui.phase.textContent = PHASES[phase];
@@ -1117,7 +1134,7 @@ export const CAPTURE_SCRIPT = `
       row.append(chip, uiEl('span', label, 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px'));
       ui.last.appendChild(row);
     });
-    ui.last.style.display = panelState.last.length > 0 && !sheetOpen ? 'flex' : 'none';
+    ui.last.style.display = panelState.last.length > 0 && !sheetOpen && !markingResult ? 'flex' : 'none';
     ui.body.style.display = collapsed ? 'none' : 'block';
     ui.toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     ui.toggle.setAttribute('aria-label', 'Collapse the recorder panel');
@@ -1139,7 +1156,7 @@ export const CAPTURE_SCRIPT = `
     renderResult();
     renderOffer();
     // The offer to name a variable is for the recording, not for the end sheet
-    ui.offer.style.display = sheetOpen || offerMode === 'none' ? 'none' : 'flex';
+    ui.offer.style.display = sheetOpen || markingResult || offerMode === 'none' ? 'none' : 'flex';
   }
 
   async function refreshState() {
@@ -1709,7 +1726,7 @@ export const CAPTURE_SCRIPT = `
       ui.pickNarrower = miniButton('\u2193 Narrower', 'panel-mark-narrower', () => stepMarkDepth(-1));
       ui.pickConfirm = miniButton('Pick this', 'panel-mark-confirm', confirmHoveredMark);
       controls.append(ui.pickWider, ui.pickNarrower, ui.pickConfirm);
-      pickBox.append(ui.pickInfo, controls, uiEl('span', 'Click a block on the page, or press \u2191\u2193 / Enter / Esc.', 'font-size:11px;color:' + K.muted));
+      pickBox.append(ui.pickInfo, controls);
       ui.result.appendChild(pickBox);
       syncBannerControls();
       return;
@@ -1819,7 +1836,8 @@ export const CAPTURE_SCRIPT = `
     hideHover();
     renderPanel();
     syncBannerControls();
-    setStatus('Click the element that holds the result (Esc to cancel)', true);
+    // The bar at the top of the page gives the instruction
+    setStatus('');
   }
 
   function hideHover() {
@@ -2097,14 +2115,17 @@ export const CAPTURE_SCRIPT = `
       event.value = value;
     }
     if (extra) Object.assign(event, extra);
-    if (actionType === 'type' && lastEmit && lastEmit.el === el && lastEmit.type === 'type') {
+    const sameField = lastEmit !== null && lastEmit !== undefined && lastEmit.type === 'type' && actionType === 'type' &&
+      (lastEmit.el === el || (lastEmit.label === event.label && (!lastEmit.el.isConnected || !isVisible(lastEmit.el))));
+    if (sameField) {
       // Same field, nothing sent in between: the recorder updates that step (by index when this page already knows it)
       if (typeof lastEmit.index === 'number') event.replaces = lastEmit.index;
       else event.continues = true;
+      if (lastEmit.el !== el) event.swapped = true;
     }
 
     const pending = track(window.__daemonizeRecord(event));
-    const entry = { el, type: actionType, index: undefined };
+    const entry = { el, type: actionType, label: event.label, index: undefined };
     lastEmit = entry;
     Promise.resolve(pending).then((index) => { if (typeof index === 'number') entry.index = index; }).catch(() => {});
     hoverTrail = [];
@@ -2153,6 +2174,23 @@ export const CAPTURE_SCRIPT = `
     if (el.tagName === 'TEXTAREA') return true;
     if (el.tagName !== 'INPUT') return false;
     return !['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'hidden', 'image'].includes(typeOf(el));
+  }
+
+  const SEARCH_WORDS = /search|recherch|chercher|filtr|filter|find\b|lookup|query|buscar|suche/i;
+
+  // A search or a filter only reads: pressing Enter there, or its submit button, changes nothing
+  function isSearchContext(el, form) {
+    if (el && el.closest && el.closest('[role=search], search')) return true;
+    if (form) {
+      if (form.querySelector('input[type=password]')) return false;
+      // Only a method written in the page counts: a form without one is often sent by a script
+      if ((form.getAttribute('method') || '').toLowerCase() === 'get') return true;
+      if (SEARCH_WORDS.test((form.getAttribute('action') || '') + ' ' + (form.id || ''))) return true;
+    }
+    if (!el) return false;
+    if (typeOf(el) === 'search' || roleOf(el) === 'searchbox') return true;
+    const said = [accessibleNameOf(el), el.getAttribute('name'), el.getAttribute('placeholder')].join(' ');
+    return SEARCH_WORDS.test(said) || el.getAttribute('name') === 'q';
   }
 
   function valueToRecord(el) {
@@ -2406,7 +2444,7 @@ export const CAPTURE_SCRIPT = `
     const submits =
       ((target.tagName === 'BUTTON' && target.type === 'submit') ||
         (target.tagName === 'INPUT' && ['submit', 'image'].includes(typeOf(target)))) && !!target.form;
-    let extra = submits ? { submit: true } : undefined;
+    let extra = submits ? (isSearchContext(target, target.form) ? { submit: true, search: true } : { submit: true }) : undefined;
     if (isRadioControl(target)) {
       // A radio inside a row, a card or a list item keeps its row binding and is not offered as a choice
       const context = parentContext(target);
@@ -2433,6 +2471,7 @@ export const CAPTURE_SCRIPT = `
     // A script of the page firing its own change event while the document is still being parsed (Adminer does it on
     // its login form) is not something the user did; one fired later (a driven browser) still is
     if (!e.isTrusted && document.readyState === 'loading') return;
+    if (openedSelect !== null && openedSelect.el === el) openedSelect = null;
     if (el.tagName === 'SELECT') {
       // A change event fired by a script without any change of the value (Adminer re-fires them on its filter rows) is no choice
       const shown = lastValues.has(el) ? lastValues.get(el) : defaultSelectValue(el);
@@ -2442,6 +2481,29 @@ export const CAPTURE_SCRIPT = `
     } else {
       flush(el);
     }
+  }, true);
+
+  // Choosing the value a list already shows fires no change event: a list the person opened and left as it was is
+  // still a choice, recorded when the list is left, so that it can become a Variable
+  let openedSelect = null;
+  function noteOpenedSelect(el) {
+    if (markingResult || !(el instanceof Element) || el.tagName !== 'SELECT' || el.multiple || el.disabled || inUi(el)) return;
+    openedSelect = { el, value: el.value };
+  }
+  function flushOpenedSelect(el) {
+    if (openedSelect === null || openedSelect.el !== el) return;
+    const opened = openedSelect;
+    openedSelect = null;
+    // A changed value was recorded by its change event; the same value already recorded needs no second step
+    if (el.value !== opened.value || lastValues.get(el) === el.value) return;
+    lastValues.set(el, el.value);
+    emit('select', el, el.value);
+  }
+  document.addEventListener('mousedown', (e) => {
+    if (e.isTrusted) noteOpenedSelect(e.target);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.isTrusted && (e.key === ' ' || e.key === 'Enter' || (e.altKey && e.key === 'ArrowDown'))) noteOpenedSelect(e.target);
   }, true);
 
   document.addEventListener('focusin', (e) => {
@@ -2454,6 +2516,7 @@ export const CAPTURE_SCRIPT = `
   document.addEventListener('focusout', (e) => {
     const el = e.target;
     if (!e.isTrusted || !(el instanceof Element) || inUi(el)) return;
+    flushOpenedSelect(el);
     if (el.isContentEditable && isEditableHost(el)) flushEditable(el);
   }, true);
 
@@ -2488,7 +2551,10 @@ export const CAPTURE_SCRIPT = `
     if (!e.isTrusted || e.key !== 'Enter' || !(el instanceof Element) || inUi(el)) return;
     if (el.tagName !== 'INPUT' || !isTextField(el)) return;
     flush(el);
-    emit('keypress', el, 'Enter', el.form ? { inForm: true } : undefined);
+    const extra = {};
+    if (el.form) extra.inForm = true;
+    if (isSearchContext(el, el.form)) extra.search = true;
+    emit('keypress', el, 'Enter', Object.keys(extra).length > 0 ? extra : undefined);
     enterPressedAt = performance.now();
   }, true);
 

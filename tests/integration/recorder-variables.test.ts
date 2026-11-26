@@ -63,6 +63,28 @@ describe('recorder variables in the page (type, optional, earlier fields, edit)'
     await action('field-drawer').waitFor();
   }
 
+  it('records the choice of the value a list already shows, once, when the list is left', async () => {
+    const { live, recorder } = await attach();
+    await page.locator('#city').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#go').focus();
+    await expect.poll(() => live.stepCount, { timeout: 5000 }).toBe(1);
+    expect(recorder.stepsSoFar()[0]).toMatchObject({ actionType: 'select', value: 'paris' });
+    await page.locator('#city').click(); // opening it again chooses nothing new
+    await page.keyboard.press('Escape');
+    await page.locator('#go').focus();
+    await typeIn('#full', 'Ada', live, 2);
+    expect(live.stepCount).toBe(2);
+  });
+
+  it('records nothing for a list that is only passed through with the keyboard', async () => {
+    const { live, recorder } = await attach();
+    await page.locator('#city').focus();
+    await page.keyboard.press('Tab');
+    await typeIn('#full', 'Ada', live, 1);
+    expect(recorder.stepsSoFar().map((step) => step.actionType)).toEqual(['type']);
+  });
+
   it('makes an earlier field a variable after typing in another one, from the field list', async () => {
     const { live, recorder } = await attach();
     await typeIn('#full', 'Ada', live, 1);

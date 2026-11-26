@@ -35,7 +35,8 @@ export interface MinimalSelectorResult {
 export const MINIMAL_SELECTOR_SOURCE: string = String.raw`
 function daemonizeIsGeneratedId(id) {
   return /[0-9a-f]{8,}/i.test(id) || /^\d+$/.test(id) || /:[rR][0-9a-z]+:/.test(id) || /^_[rR]_[0-9a-z]+_/.test(id) ||
-    /^\u00ab[^\u00bb]*\u00bb/.test(id) || /^radix-/.test(id);
+    /^\u00ab[^\u00bb]*\u00bb/.test(id) || /^radix-/.test(id) ||
+    /^mw(?!-)(?=[A-Za-z0-9_-]*[A-Z0-9_])[A-Za-z0-9_-]{2,5}$/.test(id);
 }
 
 function daemonizeIsUnstableClass(name) {

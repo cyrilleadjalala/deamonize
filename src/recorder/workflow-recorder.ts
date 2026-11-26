@@ -82,7 +82,7 @@ export class WorkflowRecorder {
    * Replace the value of a recorded `type` step (a live field typed again with no other step in between).
    * Refused for a step that is not a plain `type`, is a secret, or is already a variable.
    */
-  replaceValue(stepIndex: number, value: string): void {
+  replaceValue(stepIndex: number, value: string, selectors?: string[]): void {
     const step = this.steps[stepIndex];
     if (step === undefined) {
       throw new Error(`No step at index ${stepIndex}`);
@@ -94,6 +94,16 @@ export class WorkflowRecorder {
       throw new Error(`Step ${stepIndex} is already the variable "${step.variable}"`);
     }
     step.value = value;
+    if (selectors !== undefined && selectors.length > 0) step.selectors = [...selectors];
+  }
+
+  /** The page replaced the element of a step: keep the selectors of the one that is there now. */
+  replaceSelectors(stepIndex: number, selectors: string[]): void {
+    const step = this.steps[stepIndex];
+    if (step === undefined) {
+      throw new Error(`No step at index ${stepIndex}`);
+    }
+    if (selectors.length > 0) step.selectors = [...selectors];
   }
 
   /** Attach the Visual_Anchor captured for a step. */

@@ -39,6 +39,8 @@ export interface CapturedEvent {
   secretRef?: string;           // the field holds a secret (PASSWORD, OTP, TOKEN): no value was captured
   submit?: boolean;             // click on a submit button of a form
   inForm?: boolean;             // Enter pressed in a field of a form
+  search?: boolean;             // the Enter press or the submit button belongs to a search or a filter
+  swapped?: boolean;            // with `replaces`: the page replaced the field element while the person was typing
   rowBinding?: RowBinding;      // the target lies in a table row, card or list item
   rowTexts?: string[];          // texts of that row, to recognise the value of a variable in it
   canvas?: boolean;             // a click on a <canvas>: no selector, only the clicked point (`box`)
@@ -154,18 +156,21 @@ const VISUAL_TIMEOUT_MS = 4000;
 
 /**
  * Classify what a step may change in the application: clicks on buttons and
- * links named like a deletion are `delete`; form submissions and clicks named
- * like a save, creation or payment are `write`; everything else is `read`.
+ * links named like a deletion are `delete`; form submissions, clicks named
+ * like a save, creation or payment, and Enter in a text field are `write`,
+ * unless they belong to a search or a filter; everything else is `read`.
+ * When in doubt a step is `write`: the user is then asked before it runs.
  */
-export function classifyRisk(event: Pick<CapturedEvent, 'actionType' | 'info' | 'submit' | 'inForm'>): StepRisk {
+export function classifyRisk(event: Pick<CapturedEvent, 'actionType' | 'info' | 'submit' | 'inForm' | 'search'>): StepRisk {
   const name = event.info.name ?? '';
   const role = event.info.role ?? '';
   if (event.actionType === 'click') {
     const clickable = CLICK_ROLES.has(role) || event.submit === true;
     if (clickable && DELETE_NAME.test(name)) return 'delete';
-    if (event.submit === true || (clickable && WRITE_NAME.test(name))) return 'write';
+    if (clickable && WRITE_NAME.test(name)) return 'write';
+    if (event.submit === true && event.search !== true) return 'write';
   }
-  if (event.actionType === 'keypress' && event.inForm === true) return 'write';
+  if (event.actionType === 'keypress' && event.search !== true) return 'write';
   return 'read';
 }
 
@@ -589,13 +594,22 @@ export class LiveRecorder {
     const replaced = event.replaces ?? (event.continues === true ? this.steps - 1 : undefined);
     if (event.actionType === 'type' && replaced !== undefined && replaced === this.steps - 1) {
       const key = selectors.join('\n');
-      if (this.typedKeys.get(replaced) === key) {
+      // A swapped element has other selectors: the page says it is the same field, and the new ones are kept
+      if (event.swapped === true || this.typedKeys.get(replaced) === key) {
         if (event.secretRef !== undefined) {
           if (ctx.actionId !== undefined) this.stepActions.set(replaced, ctx.actionId);
           return replaced;
         }
+        // The swapped element shows the same text: nothing new was typed, even when the step is already a Variable
+        if (event.swapped === true && this.recorder.stepsSoFar()[replaced]?.value === event.value) {
+          this.recorder.replaceSelectors(replaced, selectors);
+          this.typedKeys.set(replaced, key);
+          if (ctx.actionId !== undefined) this.stepActions.set(replaced, ctx.actionId);
+          return replaced;
+        }
         try {
-          this.recorder.replaceValue(replaced, event.value ?? '');
+          this.recorder.replaceValue(replaced, event.value ?? '', event.swapped === true ? selectors : undefined);
+          this.typedKeys.set(replaced, key);
           if (ctx.actionId !== undefined) this.stepActions.set(replaced, ctx.actionId);
           return replaced;
         } catch {

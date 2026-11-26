@@ -75,6 +75,7 @@ const GENERATED_ID: RegExp[] = [
   /^_[rR]_[0-9a-z]+_/,     // React 19 useId ("_R_jqatpesnelb_-field")
   /^«[^»]*»/,              // React 19.1 useId ("«r2»")
   /^radix-/,               // Radix UI
+  /^mw(?!-)(?=[A-Za-z0-9_-]*[A-Z0-9_])[A-Za-z0-9_-]{2,5}$/, // MediaWiki Parsoid ("mwNA"): another in each article
 ];
 
 /** Ids made of long hex runs, UUID fragments or framework useId output change between page loads. */

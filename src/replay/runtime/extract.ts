@@ -393,6 +393,17 @@ export const WEB_ZONE_FUNCTION = String.raw`function (root, ex) {
   function within(el, selector) {
     return el.matches(selector) ? el : el.querySelector(selector);
   }
+  // The text of a list item without the labels of its buttons; an item that is only a button keeps its text
+  function itemText(item) {
+    var all = txt(item);
+    var rest = all;
+    Array.prototype.forEach.call(item.querySelectorAll('button, [role=button]'), function (button) {
+      var label = txt(button).trim();
+      var at = label === '' ? -1 : rest.lastIndexOf(label);
+      if (at >= 0) rest = rest.slice(0, at) + rest.slice(at + label.length);
+    });
+    return rest.trim() === '' ? all : rest;
+  }
   var CONTROL = 'textarea, select, input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image])';
   function cellValue(cell) {
     var control = cell.querySelector(CONTROL);
@@ -434,7 +445,7 @@ export const WEB_ZONE_FUNCTION = String.raw`function (root, ex) {
     if (!list) { out.problem = 'no list (ul, ol or role=list) inside the zone'; return out; }
     out.items = Array.prototype.filter.call(list.querySelectorAll('li, [role=listitem]'), function (item) {
       return item.closest(LIST) === list;
-    }).map(txt);
+    }).map(itemText);
   } else if (kind === 'fields') {
     var pairs = [];
     var dl = within(root, 'dl');

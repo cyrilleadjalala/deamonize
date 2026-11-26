@@ -7,6 +7,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    // One folder for the home folders the tests use instead of the account's own, removed at the end of the run
+    globalSetup: ['./tests/setup/test-homes.ts'],
     projects: [
       {
         extends: true,

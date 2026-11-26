@@ -67,5 +67,6 @@ describe('power-copy properties', () => {
       }),
       { numRuns: 100 }
     );
-  });
+    // 100 folders on disk: a few seconds alone, far more while the whole suite runs
+  }, 120_000);
 });

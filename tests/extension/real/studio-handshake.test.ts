@@ -2,11 +2,12 @@
 // They use node:http and node:child_process directly. Home is a temporary folder, never the real ~/.kiro.
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { removeDir } from '../../helpers/cleanup.js';
 
 const CLI = resolve(process.cwd(), 'dist', 'cli', 'index.js');
 const HAS_CLI = existsSync(CLI);
@@ -90,8 +91,9 @@ describe.skipIf(!HAS_CLI)('real Studio process with --machine', () => {
 
   afterAll(async () => {
     for (const r of running) if (r.child.pid !== undefined && alive(r.child.pid)) await killTree(r.child.pid);
-    rmSync(dir, { recursive: true, force: true });
-    rmSync(home, { recursive: true, force: true });
+    // On Windows a folder stays busy for a moment after the killed process exits: removal is retried
+    await removeDir(dir);
+    await removeDir(home);
   });
 
   it('prints one handshake line, serves token-guarded routes, keeps the token off stderr and stops cleanly', async () => {

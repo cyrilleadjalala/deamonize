@@ -315,7 +315,8 @@ export async function withPowerHome<T>(body: (h: PowerHome) => Promise<T>, optio
 
 // -- documents with random extra fields
 const extraKey = fc.stringMatching(/^x[A-Za-z]{2,8}$/);
-const jsonValue = fc.jsonValue({ maxDepth: 2 });
+// Written to a file and read back: JSON turns -0 into 0, so the generated value is the one JSON keeps
+const jsonValue = fc.jsonValue({ maxDepth: 2 }).map((value) => JSON.parse(JSON.stringify(value)) as typeof value);
 export const extraFields: fc.Arbitrary<Record<string, unknown>> = fc.dictionary(extraKey, jsonValue, { maxKeys: 4 });
 const powerName = fc.stringMatching(/^[a-z][a-z0-9-]{1,12}$/);
 

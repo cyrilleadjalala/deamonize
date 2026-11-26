@@ -31,7 +31,7 @@ export const FW_LINE_PATTERNS = {
   enterTraceScope: /^\s*enterTraceScope\(\);/,
   traceResult: /^\s*Object\.assign\(result, \{ trace:/,
   /** replay.ts of a terminal target: where its program is */
-  programImport: /^import \{ withProgramPath \} from ["']\.\/program-path\.js["'];/,
+  programImport: /^import \{ withProgramPath, withProjectFiles \} from ["']\.\/program-path\.js["'];/,
   programPath: /^\s*overrides = \{ \.\.\.overrides, command: withProgramPath\(/,
 } as const;
 

@@ -3,12 +3,13 @@ import { deriveToolNames } from './tool-name-deriver.js';
 import { OpenApiGenerator } from './openapi-generator.js';
 import { McpGenerator, httpEnabled, healEnabled, type GenerateOptions } from './mcp-generator.js';
 import { KiroPowerGenerator } from './kiro-power-generator.js';
-import { writeFile, mkdir, access, readFile, readdir } from 'node:fs/promises';
+import { writeFile, mkdir, access, readFile, readdir, rm } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { findPlainSecrets, withoutThumbnails } from '../workflow/workflow-set.js';
 import { SKIP_IN_PATH_MESSAGE, findSkippedPathBinding, validateWorkflowScopes } from '../workflow/workflow-scope.js';
+import { PROJECT_FOLDERS_FILE, withProjectFiles } from '../replay/runtime/program-path.js';
 
 // What the generated server needs at run time (it has no Daemonize dependency).
 const SERVER_DEPENDENCIES = {
@@ -156,6 +157,11 @@ export interface CompileOptions extends GenerateOptions {
   onPhase?: (phase: 'writing') => void;
   /** Name of the generated Power (plugin, server key, skill folder). Set by Studio only; the CLI leaves it out. */
   powerName?: string;
+  /**
+   * Terminal target: the folders where the files its command names relatively may be (the one of the workflow file, the
+   * one the command is run from). Those that hold one are written to `project-folders.json` of the output folder.
+   */
+  projectFolders?: string[];
 }
 
 /** Every `.ts` file under a folder, as paths relative to it (forward slashes). */
@@ -261,6 +267,12 @@ export class Compiler {
       nameMap[workflowId] = toolName;
     }
 
+    // The server runs in the output folder: a file named relatively in the command is found where it was recorded
+    const command = set.targetType === 'tui' ? (set.startCommand ?? []) : [];
+    const projectFolders = [...new Set((options.projectFolders ?? []).map((folder) => resolve(folder)))].filter((folder) =>
+      withProjectFiles(command, [folder], { cwd: resolve(outputDir) }).some((part, index) => part !== command[index])
+    );
+
     // 4. Write to disk. The manifest runs `node ./mcp-server.js`, so the
     // TypeScript sources are also emitted as JavaScript.
     markWriting();
@@ -342,6 +354,10 @@ export class Compiler {
         writeFile(join(outputDir, 'program-path.ts'), programPathSource),
         writeFile(join(outputDir, 'program-path.js'), this.toJavaScript(programPathSource)),
       ]),
+      // A file of an earlier compile never stays behind
+      projectFolders.length === 0
+        ? rm(join(outputDir, PROJECT_FOLDERS_FILE), { force: true })
+        : writeFile(join(outputDir, PROJECT_FOLDERS_FILE), JSON.stringify(projectFolders, null, 2)),
       ...(webStepsSource === undefined ? [] : [
         writeFile(join(outputDir, 'web-steps.ts'), webStepsSource),
         writeFile(join(outputDir, 'web-steps.js'), this.toJavaScript(webStepsSource)),

@@ -122,6 +122,42 @@ ${(err as { stdout?: Buffer }).stdout?.toString()}`);
     expect(text).not.toContain('Ada');
   }, 60000);
 
+  it('finds a file the command names relatively, though the server runs in its output folder', async () => {
+    const relative: WorkflowSet = { ...set, startCommand: ['node', 'tests/fixtures/greeter.mjs'] };
+    const call = async (projectFolders: string[] | undefined): Promise<{ success: boolean; text?: string; listed: boolean }> => {
+      const out = await mkdtemp(join(workspaceRoot, '.tui-e2e-'));
+      const log = console.log;
+      console.log = () => { };
+      try {
+        await new Compiler().compile(new SchemaInferencer().inferWorkflows(relative), out, { projectFolders });
+      } finally {
+        console.log = log;
+      }
+      const listed = await readFile(join(out, 'project-folders.json'), 'utf-8').then((text) => JSON.parse(text)[0] === workspaceRoot, () => false);
+      const other = new Client({ name: 'tui-relative-test', version: '1.0.0' });
+      const stdio = new StdioClientTransport({ command: process.execPath, args: [join(out, 'mcp-server.js')], cwd: out });
+      try {
+        await other.connect(stdio);
+        const response = await other.callTool({ name: 'greet_someone', arguments: { your_name: 'Ada' } });
+        const result = JSON.parse((response.content as Array<{ text: string }>)[0].text);
+        return { success: result.success, text: result.text, listed };
+      } finally {
+        await closeClient(other, stdio);
+        await removeDir(out);
+      }
+    };
+
+    const found = await call([workspaceRoot]);
+    expect(found.listed).toBe(true);
+    expect(found.success).toBe(true);
+    expect(found.text).toContain('Hello again Ada!');
+
+    // Without the project folder the program is not found (this workflow waits for no pattern, so the screen tells it)
+    const without = await call(undefined);
+    expect(without.listed).toBe(false);
+    expect(without.text ?? '').not.toContain('Hello');
+  }, 120000);
+
   it('refuses a payload that breaks the schema without starting the program', async () => {
     const startedAt = Date.now();
     let refused = false;

@@ -1,9 +1,10 @@
 /**
- * Where a terminal program is, for node-pty on Windows: it looks in PATH for a file of exactly the given name, so
- * `node` or `sqlite3` is not found although a shell would run `node.exe`. Standalone: copied into the output folder.
+ * Where a terminal program and its files are. node-pty on Windows looks in PATH for a file of exactly the given name,
+ * so `node` or `sqlite3` is not found although a shell would run `node.exe`. And the generated server runs in its output
+ * folder, where a script named relatively is not. Standalone: copied into the output folder.
  */
-import { statSync } from 'node:fs';
-import { win32 } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { isAbsolute, resolve, win32 } from 'node:path';
 
 /** The extensions Windows can start, in the order a shell tries them. */
 const EXTENSIONS = ['.com', '.exe', '.bat', '.cmd'];
@@ -45,6 +46,37 @@ export function programPath(command: string, lookup: ProgramLookup = {}): string
     if (found !== undefined) return found;
   }
   return command;
+}
+
+/** Written by `compile` next to this file: the folders where the files named by the command were. Never in an image. */
+export const PROJECT_FOLDERS_FILE = 'project-folders.json';
+
+/** The folders of that file; none when it is absent or cannot be read. */
+export function recordedFolders(file: URL = new URL(`./${PROJECT_FOLDERS_FILE}`, import.meta.url)): string[] {
+  try {
+    const folders: unknown = JSON.parse(readFileSync(file, 'utf-8'));
+    return Array.isArray(folders) ? folders.filter((folder): folder is string => typeof folder === 'string' && isAbsolute(folder)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A command line whose files are also looked for in `folders`: a relative path that names no file here, and names one
+ * there, is written in full. Options, full paths, a bare program name (looked up in PATH only) and a file that is here
+ * are returned unchanged, so a command that already works runs as before.
+ */
+export function withProjectFiles(commandLine: string[], folders: readonly string[] = recordedFolders(), lookup: ProgramLookup = {}): string[] {
+  if (folders.length === 0) return commandLine;
+  const cwd = lookup.cwd ?? process.cwd();
+  const isFile = lookup.isFile ?? isRegularFile;
+  return commandLine.map((part, index) => {
+    if (part === '' || part.startsWith('-') || isAbsolute(part)) return part;
+    if (index === 0 && !/[\\/]/.test(part)) return part;
+    if (isFile(resolve(cwd, part))) return part;
+    const folder = folders.find((candidate) => isFile(resolve(candidate, part)));
+    return folder === undefined ? part : resolve(folder, part);
+  });
 }
 
 /** A command line (the program and its arguments) with its program resolved. */

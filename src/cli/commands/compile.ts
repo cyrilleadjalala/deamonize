@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { Compiler } from '../../compiler/compiler.js';
 import { PbtGenerator } from '../../pbt/pbt-generator.js';
 import { SchemaInferencer } from '../../schema/schema-inferencer.js';
@@ -81,6 +81,7 @@ export async function compile(
     http: options.http ?? 'off',
     healSupport: options.healSupport === true,
     workflowFile: file,
+    projectFolders: [dirname(resolve(file)), process.cwd()],
     toolNameOverrides,
     ...(options.powerName === undefined ? {} : { powerName: options.powerName }),
     ...(options.onPhase === undefined ? {} : { onPhase: options.onPhase }),

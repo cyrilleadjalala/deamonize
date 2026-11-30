@@ -15,6 +15,31 @@ the server's CSP is `default-src 'self'`.
 
 `daemonize studio --machine` is for editor extensions. It opens no browser, prints one JSON line `{ origin, token, pid }` on stdout and sends every message to stderr. It also stops the Studio when the process that started it exits (checked every second), so a crashed editor leaves no Studio running.
 
+## What you do there
+
+`daemonize` with no command is the same as `daemonize studio --open`; Ctrl+C stops it.
+
+You can run the whole cycle from the Studio, without a terminal after the first command. With no workflow file yet, the first screen is a
+welcome screen. Nothing is created on disk until you record.
+
+| Page | What you do there |
+| --- | --- |
+| Overview | **+ New action**, the applications of the folder, **Recompile**, **Connect to Kiro** |
+| Workflows | Every step of a tool, its risk and how it will be replayed; rename, describe, delete |
+| Graph | The screens learned from the recordings |
+| Schemas | The inputs and outputs of each tool, as JSON Schema |
+| Tests | Run the generated property-based tests of each tool |
+| Playground | Call a tool with your own values and see data, drift and the screen |
+| Activity | Who asked for what, your answers, and each step |
+| Credentials | Type each password or key once |
+
+- **New action** asks for a name and a start address. Tick **Reuse my signed-in session** to keep your sign-in between recordings.
+- **Build.** A recording is turned into a tool at once.
+- **Test it** opens the playground with the new tool selected. It shows which credentials are configured or missing.
+- **Several applications.** One folder can hold several sites: an address on another site starts a separate tool (kept in `daemonize.apps/`), and the Overview shows one button per application to switch. Each has its own name, derived from its address (for example `cycyly-vercel-app`), its own credentials and its own Kiro entry.
+
+Options of `daemonize studio [dir]`: `--workflows`, `--graph`, `--port`, `--host`, `--allow-remote`, `--open`, `--sample`. Open the printed address; it carries the token.
+
 ## Views
 
 | Route | Shows |

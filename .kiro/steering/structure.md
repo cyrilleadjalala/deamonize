@@ -26,7 +26,8 @@ src/
 power/                the Daemonize_Power: POWER.md, mcp.json, plugin.json, agents/, skills/, steering/
 kiro-extension/       the Kiro extension (.vsix); kiro-extension/src/core imports neither vscode nor src/
 examples/             adminer (web), cli-sqlite (terminal)
-docs/                 studio.md, replay-model.md, secrets.md, dogfooding.md, design-tokens.md
+docs/                 studio.md, recording.md, kiro.md, replay-model.md, secrets.md, testing.md, troubleshooting.md,
+                      dogfooding.md, design-tokens.md
 tests/
   unit/ property/ integration/ extension/ fixtures/
 .kiro/

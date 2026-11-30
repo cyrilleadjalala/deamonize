@@ -11,14 +11,6 @@ validated payload, in a fresh browser or terminal, and get back structured data.
 Built with [Kiro](https://kiro.dev) for Kiroween 2026, category **Frankenstein**: a headless browser, a terminal emulator, a recorded
 workflow model and a server compiler stitched into one tool.
 
-## Contents
-
-- Start here: [Install](#install), [Your first tool in Kiro](#your-first-tool-in-kiro), [Try it with a terminal program](#try-it-with-a-terminal-program)
-- Use it: [Studio](#the-studio), [Recording a web application](#recording-a-web-application), [Recording a terminal program](#recording-a-terminal-program), [Connect a tool to Kiro](#connect-a-tool-to-kiro), [Credentials and secrets](#credentials-and-secrets), [Approvals and activity](#approvals-and-activity), [The Daemonize agent](#the-daemonize-agent), [Command line](#command-line)
-- Options: [Docker sandbox](#docker-sandbox), [Options that use an AI model](#options-that-use-an-ai-model)
-- When something fails: [Troubleshooting](#troubleshooting)
-- Project: [Why](#why), [Examples](#works-on-real-software), [Replay model](#replay-model), [Testing](#testing), [Built with Kiro](#built-with-kiro)
-
 ## Why
 
 An agent can call an MCP tool or an HTTP API. It cannot call a PHP admin page, a vendor console or a command-line shell that only
@@ -41,7 +33,7 @@ record  ->  compile  ->  add the tool to Kiro  ->  the agent calls it
 | --- | --- |
 | [Node.js](https://nodejs.org) 20 or newer, and [git](https://git-scm.com) | Everything |
 | [Kiro](https://kiro.dev) | Using your tools in chat, the extension and the agent. Daemonize also runs without it |
-| Docker | Only the [Docker sandbox](#docker-sandbox) and the Docker examples |
+| Docker | Only the [Docker sandbox](docs/recording.md#docker-sandbox) and the Docker examples |
 | Python 3, `make` and a C++ compiler | Linux only: the terminal support (`node-pty`) is compiled during the install |
 
 These steps were checked on Windows 11. macOS and Linux have not been checked.
@@ -66,7 +58,12 @@ If Chromium cannot be installed, an installed Google Chrome or Microsoft Edge is
 
 ### 2. The Kiro extension
 
-From the repository folder:
+In Kiro, open the **Extensions** view, search for `Daemonize` and press **Install**. The extension is published on
+[Open VSX](https://open-vsx.org/extension/daemonize/daemonize-kiro). A Daemonize icon appears in the activity bar, with
+four panels: **Actions**, **Credentials**, **Kiro** and **Activity**.
+
+To install it from a file, download `daemonize-kiro-0.1.0.vsix` from the
+[release page](https://github.com/cyrilleadjalala/deamonize/releases/tag/v0.1.0), or build it from the repository folder:
 
 ```bash
 cd kiro-extension
@@ -76,9 +73,8 @@ kiro --install-extension daemonize-kiro-0.1.0.vsix --force
 cd ..
 ```
 
-No `kiro` command? In Kiro, open the Extensions view, choose **...**, then **Install from VSIX...** and pick
-`kiro-extension/daemonize-kiro-0.1.0.vsix`. Then run **Developer: Reload Window**. A Daemonize icon appears in the activity bar, with
-four panels: **Actions**, **Credentials**, **Kiro** and **Activity**.
+No `kiro` command? In Kiro, open the Extensions view, choose **...**, then **Install from VSIX...** and pick the file. Then run
+**Developer: Reload Window**.
 
 If you skipped step 1, the extension offers **Install Daemonize**: it downloads this repository from GitHub (git is needed) and builds
 it in a folder of its own, for the extension only; the Daemonize agent still needs the `daemonize` command of step 1. Settings and
@@ -86,7 +82,7 @@ details: [kiro-extension/README.md](kiro-extension/README.md).
 
 ### Update or remove
 
-- Update: `git pull`, then `npm ci`; for the extension, repeat step 2 and reload the window.
+- Update: `git pull`, then `npm ci`; for the extension, update it in the Extensions view, or build it again as in step 2 and reload the window.
 - Remove: first **Remove from Kiro** for each tool you added, then `npm rm -g daemonize` and `kiro --uninstall-extension daemonize.daemonize-kiro`.
 
 ## Your first tool in Kiro
@@ -104,7 +100,7 @@ Open a new, empty folder in Kiro (**File > Open Folder**) and click the Daemoniz
 6. **Use it.** Reload the Kiro window if the tool is not listed yet, then ask in chat, for example: `Use the <tool name> power: find the customer Ada Lovelace.` The name is the one shown in the **Kiro** panel.
 7. **Approve.** When a tool changes data, a notification asks first: **Approve** or **Deny**. Every call appears in **Activity**.
 
-Without Kiro, run `daemonize` in an empty folder: the [Studio](#the-studio) opens in your browser and offers the same steps.
+Without Kiro, run `daemonize` in an empty folder: the [Studio](docs/studio.md) opens in your browser and offers the same steps.
 
 ## Try it with a terminal program
 
@@ -125,262 +121,34 @@ daemonize studio daemonize-out --open
 
 In the page that opens, go to **Playground**, give another name and press **Call tool**. `Ctrl+C` in the terminal stops the Studio.
 
-## The Studio
-
-```bash
-daemonize                     # no command: the same as `daemonize studio --open`; Ctrl+C stops it
-daemonize studio --sample     # look around with fictitious data; prints the address to open
-```
-
-You can run the whole cycle from the Studio, without a terminal after the first command. With no workflow file yet, the first screen is a
-welcome screen. Nothing is created on disk until you record.
-
-| Page | What you do there |
-| --- | --- |
-| Overview | **+ New action**, the applications of the folder, **Recompile**, **Connect to Kiro** |
-| Workflows | Every step of a tool, its risk and how it will be replayed; rename, describe, delete |
-| Graph | The screens learned from the recordings |
-| Schemas | The inputs and outputs of each tool, as JSON Schema |
-| Tests | Run the generated property-based tests of each tool |
-| Playground | Call a tool with your own values and see data, drift and the screen |
-| Activity | Who asked for what, your answers, and each step |
-| Credentials | Type each password or key once |
-
-- **New action** asks for a name and a start address. Tick **Reuse my signed-in session** to keep your sign-in between recordings.
-- **Build.** A recording is turned into a tool at once.
-- **Test it** opens the playground with the new tool selected. It shows which credentials are configured or missing.
-- **Several applications.** One folder can hold several sites: an address on another site starts a separate tool (kept in `daemonize.apps/`), and the Overview shows one button per application to switch. Each has its own name, derived from its address (for example `cycyly-vercel-app`), its own credentials and its own Kiro entry.
-
-Options of `daemonize studio [dir]`: `--workflows`, `--graph`, `--port`, `--host`, `--allow-remote`, `--open`, `--sample`. Open the printed address; it carries the token.
-Details, routes and guard rules: [docs/studio.md](docs/studio.md). Colours and components: [docs/design-tokens.md](docs/design-tokens.md).
-
-Static demo with no server: `npm run build && npm run studio:build` writes `dist-demo/` (git-ignored).
-`.github/workflows/studio-demo.yml` publishes it to GitHub Pages on a push to `main`; Pages must be enabled once in the repository
-(Settings > Pages > Source: GitHub Actions).
-
-## Recording a web application
-
-From the Studio or the extension (above), or from a terminal:
-
-```bash
-daemonize record http://localhost:3000 -l create_customer -n "Legacy CRM"
-daemonize compile --install --http auto      # --http auto uses the recorded requests when the application has any
-```
-
-Do the task, then press **Finish and save** in the page panel, press Enter in the terminal, or close the window. Closing early, or a crash,
-keeps a recovery file. Repeat `record` with other labels to add workflows to the same file (`daemonize.workflows.json`);
-`daemonize merge <base> <newer>` combines two files.
-
-- **Variables** have a name, a type (text, number, yes or no) and may be optional.
-- **Risk.** A step that deletes is *delete*. Sending a form, clicking something named like a save, a creation or a payment, and Enter in a text field are *write*, unless they belong to a search or a filter. Signing in does not make a tool write. In doubt a step is *write*.
-- **Result.** A table, a list, fields, text, JSON or an attribute can be returned as `data`.
-- **Typed text** that you did not mark is stored as typed, and Daemonize warns you. Check that none of it is secret.
-
-| `record` option | Effect |
-| --- | --- |
-| `--storage-state <file>` | Start already signed in (Playwright storage state) |
-| `--result-zone <css>`, `--result-kind <kind>` | Choose the result from the command line: `text`, `table`, `list`, `fields`, `json`, `attribute` |
-| `--final-zone <css>` | Judge drift on this part of the last page only |
-| `--no-capture-network` | Do not record HTTP requests (they are recorded by default) |
-| `--no-visual` | Do not keep thumbnails of the controls |
-| `--headless` | Run the browser without a window |
-| `-o <file>`, `-n <name>`, `-t <type>` | Workflow file, application name, `web` (default) or `tui` |
-
-## Recording a terminal program
-
-```bash
-daemonize record --type tui -l <tool_name> -n "<application>" -- <program> <arguments>
-```
-
-- **Files.** The compiled tool starts the program from the output folder. A file named relatively in the command is looked for there, then in the folder of the workflow file and the folder you compiled from: compile again if you move them. In Docker, a file must be where the container sees it.
-- **Recording menu.** `Ctrl+]`, then `v` (the last typed text becomes a Variable), `e` (end), `w` (set a wait pattern). Only whole typed text can be a Variable.
-- **Size.** The terminal size is recorded (`--cols`, `--rows`, default: your terminal, or 80x24) and replayed. A different size reports drift.
-- **Waits.** After each step the replay waits for a screen pattern instead of a silence timer. `--wait-after <regex>` sets it, `--wait-timeout <ms>` bounds it (default 15000). Without the flag the prompt seen after each step is stored. Patterns that can backtrack catastrophically are refused. A miss returns `pattern_timeout`.
-- **Result.** `--result-rect` and `--result-regex` (named groups become `data`, flag `g` in `--result-regex-flags` gives an array), `--final-rect` for the drift region.
-
-## Connect a tool to Kiro
-
-**From the Studio.** **Connect to Kiro** asks where Kiro should offer the tool:
-
-- **All my projects** (the default when you have a `~/.kiro` folder) writes into `~/.kiro`, as a **Kiro Power** or as a **Direct connection** (your Kiro settings plus one skill file).
-- **Only this project** writes a direct connection into the `.kiro/` folder of the project you type.
-
-The Studio previews the exact folder and files, says whether a settings file is backed up, and writes only after you confirm. Your other
-Kiro tools are kept as they are. Reload the tool servers panel of Kiro or restart it. **Remove from Kiro** undoes one install.
-**Keep Kiro up to date** (off by default) repeats the install after each successful try in the playground. **Copy MCP configuration** gives
-the settings for another assistant.
-
-The generated tool reads the credentials you saved in the Studio from the encrypted vault, so Kiro's files hold placeholders and never a value.
-
-**By hand.** In Kiro, open the **Powers** panel, **Add Custom Power**, **Import power from a folder**, and choose the compiled folder
-(`daemonize-out`). `mcp.json` holds the absolute path of `mcp-server.js`, so compile again if you move the folder. A folder imported this
-way does not ask before changes, and takes its secrets from `DAEMONIZE_SECRET_<NAME>` environment variables, not from the values saved
-for an application.
-
-## Credentials and secrets
-
-Detail: [docs/secrets.md](docs/secrets.md).
-
-- Workflows and compiled files hold secret **names** only, never values.
-- Type each value once, in **Credentials** (extension or Studio). Values are write-only and encrypted on your computer. An authenticator key (the key or the full `otpauth://` text) can be saved too: the code is computed at each call.
-- At each call a secret comes from, in this order: the environment variable `DAEMONIZE_SECRET_<NAME>` of the server **when it is not empty**, then the value saved for this application, then a general value.
-- A saved login (`storageState`) is referenced by path, and mounted read-only in Docker. It is never copied into the output.
-- `npm run check:secrets` scans tracked and to-be-committed files for credential shapes and prints file, line and rule, never the value.
-
-Saved sessions and the credential vault live in a per-user folder outside your project: Windows `%LOCALAPPDATA%\Daemonize`, macOS
-`~/Library/Application Support/Daemonize`, Linux `$XDG_DATA_HOME/daemonize` or `~/.local/share/daemonize`. `DAEMONIZE_DATA_DIR` (an absolute
-path) chooses another one. The folder is refused when it is the current directory, inside it, inside a git repository or inside the output
-folder; sessions and credentials are then unavailable and the Studio says so.
-
-## Approvals and activity
-
-- A tool added to Kiro from the Studio or the extension has **Ask before changes** on when one of its actions changes or deletes data. Reading actions never ask.
-- The question shows in Kiro (a notification and the **Activity** panel of the extension) and in the Studio. **Daemonize must be running**: keep the Daemonize sidebar or the Studio open. If nobody can be asked, or nobody answers within 90 seconds, the call is refused and nothing changes.
-- Turn it on or off in the extension: in the **Kiro** panel, press the shield button on the line of the tool (**Change "Ask before changes"**).
-- A server you start yourself asks only when `DAEMONIZE_ASK_BEFORE_CHANGES=true` is set.
-- Each call is written to an audit log (`audit/audit.jsonl` in the data folder), shown by **Activity**. Secret values are not written.
-
 ## The Daemonize agent
 
-A Kiro agent that builds a tool with you in chat: it starts a recording, you do the task, then it builds, tests and adds the tool. It
-cannot write files or run commands, and compiling, testing, installing and changing an action each need your approval. It needs the
-`daemonize` command on your PATH (`npm link`).
+A Kiro agent that builds a tool with you in chat. It cannot write files or run commands, and compiling, testing and installing need
+your approval. It needs the `daemonize` command on your PATH (`npm link`).
 
-**With the extension.** Press **Build a tool with the Daemonize agent** (the **Actions** panel). The first time, accept **Add the Daemonize
-agent** and choose *All projects* or *This project only*. Then choose `daemonize` in the agent list at the bottom of the chat, if it is not
-already chosen.
+With the extension:
 
-**With the Power.** In Kiro, open the **Powers** panel, choose **Install from folder** and pick the `power` folder of this repository (or
-**Install from repository URL** with the address of this repository), or run the extension command **Install the Daemonize Power**. Reload
-the window if the server `daemonize-studio` is not listed in the MCP settings, and keep Daemonize open for the approvals.
+1. In the **Actions** panel, press **Build a tool with the Daemonize agent**.
+2. The first time, accept **Add the Daemonize agent** and choose *All projects* or *This project only*.
+3. Choose `daemonize` in the agent list at the bottom of the chat, if it is not already chosen.
 
-**In this repository only,** you can instead copy `.kiro/settings/mcp.json.example` to `.kiro/settings/mcp.json` (the copy is ignored by git).
+With the Power instead:
 
-## Command line
+1. In Kiro, open the **Powers** panel.
+2. Choose **Install from folder** and pick the `power` folder of this repository, or **Install from repository URL** with its address.
+3. Choose `daemonize` in the agent list, and keep Daemonize open for the approvals.
 
-Every command has `--help`.
+## Documentation
 
-| Command | What it does |
+| Page | What is in it |
 | --- | --- |
-| `daemonize` | Open the Studio on the current folder |
-| `daemonize record <url>` or `--type tui -- <program>` | Record a workflow |
-| `daemonize compile [file]` | Write the MCP server, OpenAPI document and Kiro Power |
-| `daemonize serve [dir]` | Run the compiled MCP server over stdio |
-| `daemonize studio [dir]` | Open the Studio |
-| `daemonize merge <base> <newer>` | Merge two workflow files |
-| `daemonize sandbox build [dir]` | Build the Docker image used for replay |
-| `daemonize mcp` | The Studio as an MCP server, used by the agent (`--workspace <dir>`) |
-
-Generated in the output folder (default `daemonize-out/`):
-
-| File | What it is |
-| --- | --- |
-| `mcp-server.js`, `package.json` | One MCP tool per workflow, with run-time modules; does not import from `src/` |
-| `openapi.json` | OpenAPI 3.1 document, validated against the official meta schema |
-| `plugin.json`, `mcp.json`, `POWER.md`, `skills/<name>/SKILL.md` | The Kiro Power |
-| `tests/` | A fast-check property suite per tool: valid payloads pass, invalid ones fail |
-| `name-map.json` | Which workflow became which tool name |
-| `sandbox/` | Dockerfile inputs for `--sandbox docker` |
-
-- `compile`: `-o <dir>`, `--install` (run `npm install` in the output folder; needed when that folder is outside the repository), `--http [auto|off]`, `--suggest`, `--heal-support`, and the sandbox options below.
-- `serve`: `--timeout <ms>` (default 30000), `--step-timeout <ms>` (default 8000), `--strict` (default) or `--heal`, `--sandbox docker`.
-
-## Docker sandbox
-
-One throw-away container per call:
-
-```bash
-daemonize sandbox build daemonize-out               # build the image once
-daemonize serve daemonize-out --sandbox docker
-```
-
-- Limits: `--memory` (MB, default 512), `--cpus` (default 1), all capabilities dropped, no new privileges, no implicit image download.
-- Only the folders you share are visible: `--mount host:container[:ro]`. A terminal program gets no network; a web page gets a bridge network.
-- `record` and `compile` store `--sandbox-image`, `--sandbox-package`, `--sandbox-install`, `--sandbox-network` in the workflow file. `sandbox build [dir]` accepts `--image`, `--package`, `--install`, `--network`, `--tag`, `--no-cache` and `--print` (prints the Dockerfile and builds nothing).
-- `--sandbox-command` and `--sandbox-url` of `serve` change what is started or opened in the container.
-
-## Options that use an AI model
-
-Daemonize works without any API key: recording, building, replaying, approvals and tests call no model. Two options, off by default, can
-use one. Set these in the environment of the command:
-
-| Variable | Value |
-| --- | --- |
-| `DAEMONIZE_MODEL_PROVIDER` | `anthropic`, `openai` or `openai-compatible` |
-| `DAEMONIZE_MODEL_NAME` | The model to call |
-| `DAEMONIZE_MODEL_API_KEY` | The key (else `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) |
-| `DAEMONIZE_MODEL_BASE_URL` | Required for `openai-compatible` |
-
-- **Suggestions.** `daemonize compile --suggest` writes `<file>.suggestions.json` with proposed names, descriptions, Variables and a result zone for you to review. With a model configured it asks it; otherwise fixed rules make the proposals.
-- **Repair (heal).** `daemonize compile --heal-support`, then `daemonize serve --heal`: when no locator finds the control of a step, a vision model looks for it on a screenshot, which is sent to the provider.
-
-## Troubleshooting
-
-| Problem | What to do |
-| --- | --- |
-| `daemonize` is not recognized | Run `npm link` in the repository, then open a new terminal. In Kiro, restart it, or set `daemonize.cliPath` |
-| PowerShell says that running scripts is disabled | Write `npm.cmd`, `npx.cmd` and `daemonize.cmd` instead, or use the Command Prompt |
-| The browser does not start | `npx playwright install chromium`, or set `DAEMONIZE_CHROMIUM_PATH` |
-| The extension says Daemonize is not installed | Install the program (step 1) or press **Install Daemonize** (git is needed), then run **Daemonize: Restart Daemonize** from the command palette |
-| A call fails to sign in although the password is saved | A `DAEMONIZE_SECRET_<NAME>` variable of your system wins over the saved value. Remove it, then restart Kiro |
-| `missing_secret` | Save the value in **Credentials** |
-| "Daemonize could not ask you" | Open the Daemonize sidebar in Kiro (or the Studio), then ask again |
-| The tool does not appear in Kiro | Reload the window, or the tool servers panel |
-| `Ctrl+]` does nothing while recording a terminal program | Use the key at that position on a US keyboard (`Ctrl+$` on a French one) |
-| A terminal tool fails with `pattern_timeout` and shows "Cannot find module" or "No such file" | Compile again from the folder where you recorded, or record with full paths |
-| `drifted: true` | The last screen differs from the recorded one: other data, or a changed page. Check the result |
-| Credentials are unavailable | Your data folder is inside a git repository or the project: set `DAEMONIZE_DATA_DIR` outside it |
-
-## Works on real software
-
-Two programs we did not write, each recorded, compiled and called over MCP.
-
-| Example | Target | Outcome |
-| --- | --- | --- |
-| [`examples/adminer`](examples/adminer/README.md) | Adminer 6.1.1 on PostgreSQL 16, started with Docker Compose | Four tools: `list_customers`, `find_customers`, `open_customer_for_edit`, `rename_customer`. The password is a secret reference, rows are found by name (`AMBIGUOUS_ROW` on duplicates), and `status` is limited to an enum |
-| [`examples/cli-sqlite`](examples/cli-sqlite/README.md) | The real `sqlite3` shell | Three tools: `add_note`, `list_notes`, `count_notes`. Screen-pattern waits on the `sqlite>` prompt, a 300x40 recorded size, a regex result zone. Values are validated by `pattern` and `maxLength` before any SQL is typed |
-
-What the end-to-end tests cover: `adminer-e2e.test.ts` records the four workflows with Playwright, compiles, calls the server over MCP and checks data,
-drift and the absence of the password in every artifact. `cli-sqlite-e2e.test.ts` does the same for `sqlite3` on the host (needs `sqlite3` on the PATH) and
-in Docker. `examples-no-leak.test.ts` searches the outputs for secret values.
-
-Reproduce:
-
-```bash
-npm run build
-DAEMONIZE_DOCKER_TESTS=1 npx vitest run tests/integration/adminer-e2e.test.ts      # starts its own Adminer + PostgreSQL stack
-DAEMONIZE_DOCKER_TESTS=1 npx vitest run tests/integration/cli-sqlite-e2e.test.ts
-```
-
-Step-by-step commands (record, compile, serve) are in each example's README.
-
-## Replay model
-
-Detail: [docs/replay-model.md](docs/replay-model.md).
-
-Each step is replayed by the most stable means available:
-
-1. **Level 1, HTTP recipe.** The recorded fetch/XHR request with Variables and secrets bound in. Web only, with `compile --http`.
-2. **Level 2, accessibility.** Role and name, with relational anchors and row bindings (a table row is found by a Variable, never by position).
-3. **Level 3, vision.** Only with `--heal`, when Levels 1 and 2 failed or the page has no DOM.
-
-| | STRICT (default, `--strict`) | HEAL (opt-in, `--heal`) |
-| --- | --- | --- |
-| A step that no locator can perform | Fails the call cleanly: `drifted: true`, `error: "step_failed"`, a diagnostic and a screenshot. Later steps do not run | Cache, recorded coordinates, then a vision model look for the element |
-| Flag | `mode: "strict"` | `mode: "heal"`, `healed: true` |
-| Write or delete steps | Never healed | Healed only with `allowHeal` on the step |
-| Needs | Nothing | `compile --heal-support`, and `DAEMONIZE_MODEL_PROVIDER`, `_NAME`, `_API_KEY`, `_BASE_URL` |
-
-| Result field | Meaning |
-| --- | --- |
-| `success`, `error` | Outcome and, on failure, a code |
-| `drifted`, `driftChecked` | Final screen differs from the recorded one; `false` when no final screen was recorded to compare with |
-| `healed`, `levels`, `mode` | Heal flag, level used per step, strict or heal |
-| `data`, `text`, `title` | Structured result, visible text, page title |
-| `failure` | Diagnostic: step, locators tried, screenshot path, last text, missing secret name |
-
-Error codes: `validation`, `missing_secret`, `storage_state_missing`, `step_failed`, `pattern_timeout`, `http_failed`, `heal_unavailable`,
-`result_zone_not_found`, `result_extraction_failed`, `sandbox_unavailable`, `timeout`. Their causes are in the detail page.
+| [The Studio](docs/studio.md) | Record, review, test and connect from a browser page |
+| [Recording and the command line](docs/recording.md) | Web and terminal recording, every command, the Docker sandbox, the options that use an AI model |
+| [Daemonize in Kiro](docs/kiro.md) | Connecting a tool, approvals, activity, the agent and the Power |
+| [Credentials and secrets](docs/secrets.md) | What is never stored, where values are kept, how a call gets them |
+| [Replay model](docs/replay-model.md) | How a step is replayed, strict and heal modes, results and error codes |
+| [Testing and examples](docs/testing.md) | The test suite, and two programs we did not write: Adminer on PostgreSQL and the `sqlite3` shell |
+| [Troubleshooting](docs/troubleshooting.md) | What to do when something fails |
 
 ## Security
 
@@ -389,80 +157,39 @@ Error codes: `validation`, `missing_secret`, `storage_state_missing`, `step_fail
 - Strict is the default. In heal mode the model only locates an element; it never decides the workflow and never edits the workflow file.
 - Studio: loopback by default, per-run token, Host and Origin checks, no CORS header, CSP `default-src 'self'`.
 
-## Testing
-
-```bash
-npx tsc --noEmit
-npx vitest run                                  # everything; Docker tests are skipped
-npm run test:unit
-npm run test:property
-npm run test:integration
-DAEMONIZE_DOCKER_TESTS=1 npx vitest run tests/integration/docker-sandbox.test.ts   # needs Docker
-```
-
-`vitest.config.ts` has two projects. `fast` (unit and property) runs at full parallelism. `integration` starts browsers, pseudo-terminals,
-MCP servers and containers, so it runs with `maxWorkers: 2` after the fast group; under heavier load, time-based assertions can still flake, and
-re-running the one file is the first thing to try.
-
-Properties with a test labelled `// Feature: daemonize, Property N` (`tests/property/`):
-
-| P | Meaning |
-| --- | --- |
-| 1 | State_Graph serialize/deserialize round-trip |
-| 2 | Screen ID is deterministic |
-| 3, 4 | The validator gives the same answer on repeat, for valid and invalid payloads |
-| 5, 6 | Graph merge is commutative and idempotent |
-| 9 | The generated server's screen hash equals `ScreenHasher` |
-| 10 | The generated Zod schema accepts exactly what AJV accepts |
-| 11 | Redaction removes sensitive values from recorded requests |
-| 12 | No env-supplied secret value appears in any compiled artifact |
-| 13 | Row resolution does not depend on row order |
-| 14 | A strict failure never runs later steps |
-| 15 | Heal never changes the workflow file |
-| 16 | A pattern wait returns as soon as the pattern appears; catastrophic patterns are refused |
-| 17 | Visual-anchor rectangles stay within [0, 1] |
-| 18 | Variables in a recorded HTTP recipe are bound exactly where the recorded value was |
-| 19 | Applying suggestions never changes the replayed steps |
-| 20 | Studio responses never contain secret values |
-| 21 | Playground responses never contain secret values |
-
-Properties 7 and 8 (valid payloads pass, invalid ones fail, for the generated suite) have no `// Feature:` tag. They are exercised by the suite that
-`compile` writes into each output folder and by `tests/unit/pbt.test.ts` and `tests/integration/pbt-generated.test.ts`. The design document numbers the
-secret-leak and redaction properties 11 and 12 the other way round from the test labels above; the table follows the test labels.
-
 ## Built with Kiro
 
-The [`.kiro/`](.kiro) folder is part of the repository. The table lists each Kiro feature the project used. Every number in the last column was counted in the repository on 25 November 2026 and can be checked with the command given under the table.
+The [`.kiro/`](.kiro) folder is part of the repository. The table lists each Kiro feature the project used. The numbers were counted on 30 November 2026.
 
 | Kiro feature | What we did | Why it mattered | Numbers |
 | --- | --- | --- | --- |
-| Spec: `daemonize` (`.kiro/specs/daemonize/`) | The first spec: record, schema, compile to an MCP server, OpenAPI and a Kiro Power, replay in a sandbox. A second round (strict and heal, secrets, real software) was added to the spec before it was built. | Everything else builds on it. Tasks ran one at a time against the requirements. | 19 requirements, 116 task lines (115 checked), 21 properties |
-| Spec: `studio-first-flow` | The Studio: record, mark variables, compile and test in one browser page. | Gave a person without a terminal a way to use the tool. | 14 requirements, 104 task lines (104 checked), 25 properties |
-| Spec: `studio-first-recording-fixes` (bugfix spec) | Bug conditions for the first-recording path of the Studio. | A bugfix spec states the defect before the fix. | 15 current-behaviour defects listed, 49 task lines (4 checked), 11 properties. |
-| Spec: `nextjs-spa-replay-fixes` (bugfix spec) | Bug conditions for replaying Next.js single-page applications. | Same bugfix method, on replay. | 12 current-behaviour defects listed, 33 task lines (33 checked), 8 properties |
-| Spec: `kiro-global-connect-vault-bridge` | Connecting a tool to Kiro for all projects and sharing the secret vault with the generated server. | Credentials stay out of Kiro's settings files. | 10 requirements, 96 task lines (96 checked), 21 properties |
-| Spec: `kiro-thin-extension` | The small Kiro extension (`kiro-extension/`). | The Studio is reachable from the Kiro sidebar. | 17 requirements, 66 task lines (66 checked), 22 properties |
-| Spec: `user-journey-improvements` | Plain-language screens, first-action help, activity views. | Reduced the steps a new user needs. | 24 requirements, 118 task lines (118 checked), 33 properties |
-| Spec: `kiro-native-agent-and-firewall` | The Builder_Agent, the Builder_Skill, the Studio_MCP, the Daemonize_Power, and the firewall of generated servers (approvals, audit log, trace). This README section is its last task group (G-Z). | Lets Kiro build and run tools with a person approving each write. | 30 requirements, 102 task lines (97 checked when counted), 36 properties |
-| Spec: `result-zone-selector-robustness` | Makes the selector of the result zone short and stable when a person marks it while recording, and checks it again at generation and replay. | The result zone keeps working when the page changes a little. | 11 requirements, 47 task lines (43 checked when counted), 22 properties |
-| Spec: `studio-kiro-power-install` | Lets the Studio install and remove a generated Power in Kiro's own folders (a Connect mode next to Direct_Mode). The property tests found a real bug: removing two Powers that share Kiro's files gave a different result depending on the removal order. It was fixed. | Installing in Kiro no longer needs manual copying. The real-Kiro checks T1, T5, T6 and the substitution part of T2 (`docs/kiro-power-install-manual-test.md`) were run on 25 November 2026, mostly with Kiro CLI. | 16 requirements, 58 task lines (43 checked when counted), 18 properties |
-| Steering (`.kiro/steering/`) | `product.md`, `tech.md` and `structure.md` are always loaded; `testing-pbt.md` is loaded for test files, `src/pbt/` and `src/validator/`. | Fixed the rules (strict by default, ES modules, how to write properties) so each task did not restate them. | 4 files |
-| Hooks (`.kiro/hooks/`) | `typecheck-on-save`, `tests-on-core-change`, `keep-spec-in-sync`, `secret-scan-on-save`. | Type errors, broken core tests, spec drift and committed secrets showed up at save time. | 4 files |
-| Property-based testing defects | Properties written from the specs found real defects (listed below). | They were not found by the example tests. | 5 defects listed below. 146 test files carry a `Feature:` tag, 144 use `fast-check`, 117 files sit in `tests/property/`. |
-| Parallel sub-agents (spec-task-execution) | The `kiro-native-agent-and-firewall` design splits the work into one serial seam group and fifteen groups that run in parallel, each owning disjoint files. A conductor dispatches one sub-agent per group, and G-Z runs last. | Disjoint file ownership let groups run at the same time without edit conflicts. | 1 plan, 16 groups (`design.md`, the work-split section). Each group's task lines are in `tasks.md`. |
-| Builder_Agent (`.kiro/agents/daemonize.md`) | A custom Kiro agent that builds a tool by calling the Studio_MCP. It cannot write files or run commands. Reads and recording are allowed. Compile, test and install ask first. | A person can say what they want and approve the risky steps. | 1 agent file, 7 tools allowed, 6 tools ask, shell and file writes denied |
-| Builder_Skill (`.kiro/skills/daemonize-builder/SKILL.md`) | A skill with the journey the agent follows and the secret rules. | The agent loads the guide only when the task needs it. | 1 file |
-| Studio_MCP (`daemonize mcp`, `src/studio/mcp/`) | An MCP server over the Studio: list, record, compile, test and install actions. It is Daemonize's own use of Kiro's MCP feature. | The agent drives the same Studio a person uses, so the approvals are the same. | 13 tools, 6 source files |
-| Daemonize_Power (`power/`) | A Kiro Power: `POWER.md`, `mcp.json`, the agent, the skill and a steering file. | One install gives Kiro the server, the agent and the rules. | 6 files |
+| Spec: `daemonize` (`.kiro/specs/daemonize/`) | Record, schema, compiler, Kiro Power and sandbox; a second round added strict and heal modes and secrets. | Everything else builds on it. | 19 requirements, 116 task lines (115 checked), 21 properties |
+| Spec: `studio-first-flow` | Record, mark variables, build and test in one browser page. | Usable without a terminal. | 14 requirements, 104 task lines (104 checked), 25 properties |
+| Spec: `studio-first-recording-fixes` (bugfix spec) | Bug conditions of the first recording in the Studio. | States each defect before the fix. | 15 defects, 49 task lines (4 checked), 11 properties |
+| Spec: `nextjs-spa-replay-fixes` (bugfix spec) | Replay of Next.js single-page applications. | Same bugfix method. | 12 defects, 33 task lines (33 checked), 8 properties |
+| Spec: `kiro-global-connect-vault-bridge` | A tool for all projects, sharing the secret vault. | Credentials stay out of Kiro's settings. | 10 requirements, 96 task lines (96 checked), 21 properties |
+| Spec: `kiro-thin-extension` | The Kiro extension (`kiro-extension/`). | The tools are in the Kiro sidebar. | 17 requirements, 66 task lines (66 checked), 22 properties |
+| Spec: `user-journey-improvements` | Plain-language screens, first-action help, activity views. | Fewer steps for a new user. | 24 requirements, 118 task lines (118 checked), 33 properties |
+| Spec: `kiro-native-agent-and-firewall` | Agent, skill, Studio MCP, Power, approvals and audit log. | Kiro builds and runs tools; a person approves each write. | 30 requirements, 102 task lines (102 checked), 36 properties |
+| Spec: `result-zone-selector-robustness` | Short, stable selectors for the result of an action. | The result survives small page changes. | 11 requirements, 47 task lines (47 checked), 22 properties |
+| Spec: `studio-kiro-power-install` | Install and remove a Power from the Studio. | No manual copying. Checks T1, T5, T6 and part of T2 (`docs/kiro-power-install-manual-test.md`) ran on 25 November 2026, mostly with Kiro CLI. | 16 requirements, 58 task lines (47 checked), 18 properties |
+| Steering (`.kiro/steering/`) | `product.md`, `tech.md`, `structure.md` always loaded; `testing-pbt.md` for tests, `src/pbt/` and `src/validator/`. | Rules stated once, not in each task. | 4 files |
+| Hooks (`.kiro/hooks/`) | `typecheck-on-save`, `tests-on-core-change`, `keep-spec-in-sync`, `secret-scan-on-save`. | Errors, spec drift and committed secrets show up at save time. | 4 files |
+| Property-based testing defects | Properties written from the specs, tested with fast-check. | Found defects that example tests missed. | 5 listed below; 146 test files carry a `Feature:` tag, 147 use `fast-check` |
+| Parallel sub-agents (spec-task-execution) | One serial group, then fifteen groups with disjoint files, one sub-agent each. | Parallel work without edit conflicts. | 1 plan, 16 groups |
+| Builder_Agent (`.kiro/agents/daemonize.md`) | A custom agent that builds tools through the Studio MCP, with no shell and no file writes. | You say what you want and approve the risky steps. | 7 tools allowed, 6 tools ask |
+| Builder_Skill (`.kiro/skills/daemonize-builder/SKILL.md`) | The journey the agent follows and the secret rules. | Loaded only when needed. | 1 file |
+| Studio_MCP (`daemonize mcp`, `src/studio/mcp/`) | An MCP server over the Studio. | The agent and the person share the same approvals. | 13 tools, 6 source files |
+| Daemonize_Power (`power/`) | `POWER.md`, `mcp.json`, agent, skill and steering. | One install gives Kiro everything. | 6 files |
 
-Commands used: spec folders `Get-ChildItem .kiro/specs -Directory`; requirements `Select-String -Pattern '^### Requirement \d+'` on `requirements.md`; task lines `Select-String -Pattern '^\s*- \[[ x~-]\]'` on `tasks.md` (sub-tasks included), checked lines `'^\s*- \[x\]'`; properties are the distinct `Property N` numbers in `design.md`; bugfix defects are the `1.N` items of "Current Behavior" in `bugfix.md`; test files `Get-ChildItem tests -Recurse -Filter *.test.ts` (382 files, of which 159 unit, 117 property, 70 integration and 36 extension); Studio_MCP tool names in `src/studio/mcp/tool-names.ts`; the repository has 139 commits (`git rev-list --count HEAD`), 14 of them start with `fix`. The task counts of `kiro-native-agent-and-firewall` change while it is being built.
+To check the counts: requirements are the `### Requirement` headings of `requirements.md`, task lines the checkboxes of `tasks.md`, properties the distinct `Property N` of `design.md`.
 
-Defects found by property tests, fixed in the code and kept as tests:
-- Graph merge was not commutative when one graph already held duplicate edges (first checkpoint).
-- Run-time screen hashing and DOM normalization: the idempotence and equals-`ScreenHasher` properties (P9) guard it. Changing hidden CSRF token values (seen on Adminer) do not change the hash (`tests/unit/adminer-regressions.test.ts`).
-- A pattern wait could be stalled by a regular expression that backtracks catastrophically. The matcher is now time-boxed and refuses such patterns (P16).
-- The heal cache path could alias the workflow file through a junction or symlink. Aliasing paths are refused (P15).
-- The recorder's own UI caused false drift on replay. It is excluded from the hash (commit `9aee1e9`).
+Defects found by property tests, fixed and kept as tests:
+- Graph merge was not commutative when one graph already held duplicate edges.
+- Screen hashing is guarded by idempotence and equality properties, and a regression test keeps changing hidden tokens (seen on Adminer) out of the hash.
+- A pattern wait could be stalled by a regular expression that backtracks catastrophically.
+- The heal cache path could alias the workflow file through a junction or symlink.
+- The recorder's own panel caused false drift on replay.
 
 ## How MCP extends Kiro
 

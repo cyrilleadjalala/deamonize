@@ -11,6 +11,19 @@ A workflow holds the **name** of a secret only.
 - Visual-anchor thumbnails are kept outside the compiled output, and are only compiled in with `--heal-support`.
 - Typed text that you did **not** mark as a Variable or a secret is stored as typed. The CLI warns about it. Check it.
 
+## Entering values and where they are kept
+
+- Workflows and compiled files hold secret **names** only, never values.
+- Type each value once, in **Credentials** (extension or Studio). Values are write-only and encrypted on your computer. An authenticator key (the key or the full `otpauth://` text) can be saved too: the code is computed at each call.
+- At each call a secret comes from, in this order: the environment variable `DAEMONIZE_SECRET_<NAME>` of the server **when it is not empty**, then the value saved for this application, then a general value.
+- A saved login (`storageState`) is referenced by path, and mounted read-only in Docker. It is never copied into the output.
+- `npm run check:secrets` scans tracked and to-be-committed files for credential shapes and prints file, line and rule, never the value.
+
+Saved sessions and the credential vault live in a per-user folder outside your project: Windows `%LOCALAPPDATA%\Daemonize`, macOS
+`~/Library/Application Support/Daemonize`, Linux `$XDG_DATA_HOME/daemonize` or `~/.local/share/daemonize`. `DAEMONIZE_DATA_DIR` (an absolute
+path) chooses another one. The folder is refused when it is the current directory, inside it, inside a git repository or inside the output
+folder; sessions and credentials are then unavailable and the Studio says so.
+
 ## How a secret reaches a replay
 
 | Kind | How |
